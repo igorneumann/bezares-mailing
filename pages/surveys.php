@@ -413,7 +413,7 @@ $rows = all('SELECT s.*, (SELECT COUNT(*) FROM responses r WHERE r.survey_id = s
 $vista = in_array($_GET['vista'] ?? '', ['cuadricula', 'lista'], true) ? $_GET['vista'] : (string)($_SESSION['surveys_view'] ?? 'cuadricula');
 $_SESSION['surveys_view'] = $vista;
 layout_start('Encuestas', 'surveys'); ?>
-<div class="head"><h1>Encuestas</h1><a class="btn primary" href="index.php?p=surveys&a=edit">+ Nueva encuesta</a></div>
+<div class="head sv-head"><h1>Encuestas</h1><a class="btn primary sv-new" href="index.php?p=surveys&a=edit" aria-label="Nueva encuesta">+<span> Nueva encuesta</span></a></div>
 <div class="vbar"><span class="muted"><?= count($rows) ?> encuesta(s)</span><?= view_switch('index.php?p=surveys', $vista) ?></div>
 <?php if ($vista === 'cuadricula'): ?>
   <?php if (!$rows): ?><div class="card"><p class="empty">Todavía no hay encuestas.</p></div><?php endif ?>

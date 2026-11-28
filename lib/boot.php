@@ -232,8 +232,8 @@ function icon_acts(array $items): string
 function view_switch(string $base, string $cur): string
 {
     $o = '<div class="vswitch" role="group" aria-label="Vista">';
-    foreach (['cuadricula' => '▦ Cuadrícula', 'lista' => '☰ Lista'] as $k => $l) {
-        $o .= '<a class="' . ($k === $cur ? 'on' : '') . '" href="' . e($base . (str_contains($base, '?') ? '&' : '?') . 'vista=' . $k) . '"' . ($k === $cur ? ' aria-current="true"' : '') . '>' . $l . '</a>';
+    foreach (['cuadricula' => ['▦', 'Cuadrícula'], 'lista' => ['☰', 'Lista']] as $k => $l) {
+        $o .= '<a class="' . ($k === $cur ? 'on' : '') . '" href="' . e($base . (str_contains($base, '?') ? '&' : '?') . 'vista=' . $k) . '" title="' . $l[1] . '"' . ($k === $cur ? ' aria-current="true"' : '') . '>' . $l[0] . '<span class="vs-l"> ' . $l[1] . '</span></a>';
     }
     return $o . '</div>';
 }

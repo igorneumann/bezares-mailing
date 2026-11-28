@@ -517,3 +517,9 @@ a.co-q:hover{border-color:var(--brand)}.co-q.on .um-ico{stroke:var(--brand)}
 .act-icons .co-q.on{background:var(--brand-l);border-color:var(--brand)}.act-icons .co-q.on .um-ico{color:var(--brand)}
 .ml-tile .act-icons{border-top:1px solid var(--line);padding-top:8px}
 table.tbl-compact td .act-icons{justify-content:flex-end}
+/* Encabezados compactos en el móvil: título y «+» en una línea; el selector de vista, solo con el icono */
+@media (max-width:640px),(pointer:coarse) and (max-height:500px){
+  .sv-head{flex-wrap:nowrap;margin-bottom:.6rem}.sv-head h1{margin:0}
+  .sv-new{width:40px;height:40px;padding:0!important;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:1.4rem;line-height:1;flex:none}.sv-new span{display:none}
+  .vswitch .vs-l{display:none}.vswitch a{padding:.45rem .7rem;font-size:1rem}
+}
