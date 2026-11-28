@@ -212,6 +212,23 @@ function csrf(): string
     return $_SESSION['csrf'];
 }
 /** Interruptor Cuadrícula / Lista de los listados. $base: dirección sin «vista». */
+/** Acciones solo con icono, en fila (tarjetas y listados compactos). $items: [href, icono, texto, principal, pestaña nueva] */
+const ACT_ICONS = [
+    'results' => 'M4 20V11M10 20V5M16 20v-7M21 20H3',
+    'edit' => 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
+    'open' => 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+];
+function icon_acts(array $items): string
+{
+    $o = '';
+    foreach ($items as $i) {
+        [$href, $ic, $label] = $i;
+        $o .= '<a class="co-q' . (!empty($i[3]) ? ' on' : '') . '" href="' . e($href) . '" title="' . e($label) . '" aria-label="' . e($label) . '"' . (!empty($i[4]) ? ' target="_blank" rel="noopener"' : '')
+            . '><svg class="um-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="' . (ACT_ICONS[$ic] ?? $ic) . '"/></svg><span class="co-ql">' . e($label) . '</span></a>';
+    }
+    return '<div class="co-quick co-icons act-icons">' . $o . '</div>';
+}
+
 function view_switch(string $base, string $cur): string
 {
     $o = '<div class="vswitch" role="group" aria-label="Vista">';

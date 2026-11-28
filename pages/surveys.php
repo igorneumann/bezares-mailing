@@ -427,7 +427,7 @@ layout_start('Encuestas', 'surveys'); ?>
         <span class="pill <?= $r['active'] ? 'subscribed' : 'unsubscribed' ?>"><?= $r['active'] ? 'Abierta' : 'Cerrada' ?></span></div></div>
       <p class="co-tile-sub"><?= $nq ?> pregunta(s) · <?= $r['max_per_contact'] ? 'máx. ' . (int)$r['max_per_contact'] . ' por contacto' : 'sin límite por contacto' ?><br><?= $r['is_public'] ? 'Pública' : 'Solo con enlace personal del correo' ?></p>
       <div class="co-tile-kpi"><div><small>Respuestas</small><b><?= (int)$r['n'] ?></b></div><div><small>Última</small><b><?= $last ? e(substr(fecha($last), 0, 10)) : '—' ?></b></div><div><small>NPS</small><b><?= $nps === null ? '—' : ($nps > 0 ? '+' : '') . $nps ?></b></div></div>
-      <div class="ml-acts"><a class="btn small primary" href="index.php?p=surveys&a=results&id=<?= (int)$r['id'] ?>">Resultados</a> <a class="btn small" href="index.php?p=surveys&a=edit&id=<?= (int)$r['id'] ?>">Editar</a><?php if ($r['is_public']): ?> <a class="btn small" href="s.php?s=<?= e($r['slug']) ?>" target="_blank" rel="noopener">Abrir ↗</a><?php endif ?></div>
+      <?= icon_acts(array_filter([['index.php?p=surveys&a=results&id=' . (int)$r['id'], 'results', 'Resultados', true], ['index.php?p=surveys&a=edit&id=' . (int)$r['id'], 'edit', 'Editar'], $r['is_public'] ? ['s.php?s=' . $r['slug'], 'open', 'Abrir la encuesta', false, true] : null])) ?>
     </article>
   <?php endforeach ?></div>
 <?php layout_end(); return; endif ?>
@@ -443,7 +443,7 @@ layout_start('Encuestas', 'surveys'); ?>
       <td><?= $r['max_per_contact'] ? (int)$r['max_per_contact'] : 'Sin límite' ?></td>
       <td><?= $r['n'] ?></td>
       <td><b><?= $nps === null ? '—' : ($nps > 0 ? '+' : '') . $nps ?></b></td>
-      <td class="nowrap"><a class="btn small primary" href="index.php?p=surveys&a=results&id=<?= $r['id'] ?>">Resultados</a></td>
+      <td class="nowrap"><?= icon_acts(array_filter([['index.php?p=surveys&a=results&id=' . (int)$r['id'], 'results', 'Resultados', true], ['index.php?p=surveys&a=edit&id=' . (int)$r['id'], 'edit', 'Editar'], $r['is_public'] ? ['s.php?s=' . $r['slug'], 'open', 'Abrir la encuesta', false, true] : null])) ?></td>
     </tr>
   <?php endforeach ?>
   <?php if (!$rows): ?><tr><td colspan="6" class="empty">Todavía no hay encuestas.</td></tr><?php endif ?>
