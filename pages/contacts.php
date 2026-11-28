@@ -416,7 +416,7 @@ layout_start('Contactos', 'contacts'); ?>
 </div>
 <?php else: ?>
 <div class="card table">
-<table>
+<table class="tbl-compact">
   <thead><tr><th class="chk"><input type="checkbox" data-checkall></th><th>Correo</th><th>Nombre</th><th>Empresa</th><th>Etiquetas</th><th>Estado</th><th>Alta</th></tr></thead>
   <tbody>
   <?php foreach ($rows as $c): ?>

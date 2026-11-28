@@ -431,7 +431,7 @@ layout_start('Encuestas', 'surveys'); ?>
     </article>
   <?php endforeach ?></div>
 <?php layout_end(); return; endif ?>
-<div class="card table"><table>
+<div class="card table"><table class="tbl-compact">
   <thead><tr><th>Título</th><th>Estado</th><th>Límite por contacto</th><th>Respuestas</th><th>NPS</th><th></th></tr></thead>
   <tbody>
   <?php foreach ($rows as $r):

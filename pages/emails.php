@@ -493,7 +493,7 @@ layout_start('Correos', 'emails'); ?>
     layout_end();
     return;
 endif ?>
-<div class="card table"><table class="emaillist">
+<div class="card table"><table class="emaillist tbl-compact">
   <thead><tr><th>Nombre</th><th><?= implode('</th><th>', $heads[$tab]) ?></th><th></th></tr></thead>
   <?php if (!$tabs[$tab]): ?>
     <tbody><tr><td colspan="6" class="empty"><?= $empty[$tab] ?></td></tr></tbody>
