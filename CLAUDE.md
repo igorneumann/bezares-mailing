@@ -13,7 +13,8 @@ El usuario (Igor) escribe en español: responder en español.
   canonical host), `mailer.php` (render de correos, cola, SMTP, encuestas, agradecimientos), `modern.php` (temas
   «Moderno» y bloques), `media.php` (biblioteca y migraciones `migrate()`), `auto.php` (NPS trimestral, generador de
   newsletter desde WordPress), `xlsx.php`, `seed.php`.
-- `pages/`: una por pestaña del panel (contactos, etiquetas, correos, estadísticas, biblioteca, encuestas, automatización, ajustes).
+- `pages/`: una por pestaña del panel (contactos, etiquetas, correos, estadísticas, biblioteca, temas, encuestas, automatización,
+  privacidad, ajustes). Los temas propios (pestaña Temas, `lib/themes.php`) se guardan en el ajuste `custom_themes` con slug `propio-N`.
 - `themes/*.html`: plantillas de correo con marcadores `{{...}}` (tablas, estilos en línea, compatibles con Outlook).
 - `data/` (NO está en git): `config.php` (secreto, `base_url`, BD) y la base SQLite. No subir nunca a GitHub.
 

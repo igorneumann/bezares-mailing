@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/modern.php';
 require_once __DIR__ . '/smtp.php';
 require_once __DIR__ . '/surveyform.php';
+require_once __DIR__ . '/themes.php';
 
 /* ---------- Temas ---------- */
 
@@ -11,14 +12,24 @@ function themes(): array
     $out = [];
     foreach (glob(ROOT . '/themes/*.html') as $f) {
         $slug = basename($f, '.html');
+        if ($slug === 'index') continue; // index.html solo impide listar la carpeta: no es un tema
         $head = file_get_contents($f, false, null, 0, 200);
         $out[$slug] = preg_match('/<!--\s*Tema:\s*(.+?)\s*-->/u', $head, $m) ? $m[1] : ucfirst($slug);
     }
     asort($out);
-    return $out;
+    $own = [];
+    foreach (custom_themes() as $slug => $c) $own[$slug] = 'Propio · ' . (string)($c['name'] ?? $slug); // pestaña Temas
+    asort($own);
+    return $own + $out;
 }
 function theme_html(string $slug): string
 {
+    if ($slug === '~preview' && ($p = theme_preview()) !== null) return custom_theme_html($p); // diseñador: vista previa sin guardar
+    if (str_starts_with($slug, CUSTOM_PREFIX)) {
+        $c = custom_theme($slug);
+        if ($c !== null) return custom_theme_html($c);
+        $slug = 'comunicado'; // tema propio borrado
+    }
     $f = ROOT . '/themes/' . basename($slug) . '.html';
     if (!is_file($f)) $f = ROOT . '/themes/comunicado.html';
     return file_get_contents($f);

@@ -409,7 +409,7 @@ function brand_color(): string
 
 /* ---------- Preferencias del panel ---------- */
 
-const ADMIN_TABS = ['contacts' => 'Contactos', 'tags' => 'Etiquetas', 'emails' => 'Correos', 'stats' => 'Estadísticas', 'media' => 'Biblioteca', 'surveys' => 'Encuestas', 'auto' => 'Automatización', 'privacy' => 'Privacidad', 'settings' => 'Ajustes'];
+const ADMIN_TABS = ['contacts' => 'Contactos', 'tags' => 'Etiquetas', 'emails' => 'Correos', 'stats' => 'Estadísticas', 'media' => 'Biblioteca', 'themes' => 'Temas', 'surveys' => 'Encuestas', 'auto' => 'Automatización', 'privacy' => 'Privacidad', 'settings' => 'Ajustes'];
 const PER_PAGE_OPTIONS = [25, 50, 100, 250, 500, 1000, 0]; // 0 = todos
 
 function default_tab(): string
@@ -434,6 +434,7 @@ const NAV_ICONS = [
     'emails'   => 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6',
     'stats'    => 'M3 3v18h18M7 15l4-4 3 3 6-6M20 8v4M20 8h-4',
     'media'    => 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01',
+    'themes'   => 'M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2zM6.5 12.5h.01M9.5 7.5h.01M14.5 7.5h.01M17.5 12h.01',
     'surveys'  => 'M9 4H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M9 2h6v4H9zM9 13l2 2 4-4',
     'auto'     => 'M13 2L4 14h7l-1 8 9-12h-7l1-8z',
     'privacy'  => 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4',

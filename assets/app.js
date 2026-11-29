@@ -583,6 +583,26 @@
     select(null);
   }
 
+  /* Pestaña Temas: diseñador con vista previa en directo (las opciones van en la dirección de la vista previa; no se guardan) */
+  const designer = document.querySelector('[data-theme-designer]');
+  if (designer) {
+    let frame = document.querySelector('[data-theme-preview]'), timer = 0;
+    const refresh = () => {
+      const q = new URLSearchParams();
+      new FormData(designer).forEach((v, k) => { if (k !== '_csrf' && k !== 't') q.append(k, v); });
+      // marco nuevo en vez de cambiar src: se pinta siempre y no llena el historial del botón «Atrás»
+      const n = frame.cloneNode();
+      n.src = 'index.php?p=themes&a=preview&t=~preview&' + q.toString();
+      frame.replaceWith(n); frame = n;
+    };
+    designer.addEventListener('input', e => {
+      if (e.target.type === 'color') { const c = e.target.parentNode.querySelector('code'); if (c) c.textContent = e.target.value; }
+      if (e.target.name === 'accent') { const box = designer.querySelector('input[type=checkbox][name=accent_custom]'); if (box) box.checked = true; }
+      clearTimeout(timer); timer = setTimeout(refresh, 300);
+    });
+    designer.addEventListener('change', () => { clearTimeout(timer); timer = setTimeout(refresh, 150); });
+  }
+
   /* Aviso por correo de las respuestas: muestra solo los campos que aplican */
   const nm = $('[data-notifymode]');
   if (nm) {
