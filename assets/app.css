@@ -572,3 +572,17 @@ body:has(.blk-ghost){cursor:grabbing;user-select:none}
 .th-danger{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem}
 .empty-state{text-align:center;color:var(--muted)}
 @media (min-width:1300px){.th-thumb iframe{transform:scale(.4)}}
+
+/* «Escribir con IA» en el editor de correos (en un correo nuevo, el cuadro ocupa el sitio del correo hasta que hay texto) */
+.toolbar .ai-w-btn{color:#5b4bd6;font-weight:600;border-color:#d9d4ff;background:#f3f1ff}
+.toolbar .ai-w-btn:hover{background:#e9e5ff}
+.ai-w{display:flex;flex-direction:column;gap:8px;margin:0;padding:10px 12px;background:#f3f1ff;border-bottom:1px solid #d9d4ff}
+.ai-w-title{font-size:15px;color:#3c3489}
+.ai-w-idea{width:100%;min-height:52px;resize:vertical;font:inherit;font-size:14px;margin:0}
+.ai-w-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ai-w-acts .ai-w-x{margin-left:auto}
+.ai-w-msg{margin:0;font-size:13px;color:#5b4bd6}.ai-w-msg.bad{color:var(--bad)}
+.canvaswrap.ai-starting>.canvas,.canvaswrap.ai-starting>.selmark,.canvaswrap.ai-starting>.blk-grip,.canvaswrap.ai-starting>.blk-hl{display:none}
+.canvaswrap>.ai-w-start{max-width:600px;margin:0 auto;min-height:300px;padding:25px;background:#fff;border:0;border-radius:2px;justify-content:center;gap:12px;box-sizing:border-box}
+.ai-w-start .ai-w-title{font-size:17px}
+.ai-w-start .ai-w-idea{min-height:90px;font-size:15px}
+.ai-w-start [data-a=improve],.ai-w-start [data-a=shorter],.ai-w-start [data-a=formal]{display:none}

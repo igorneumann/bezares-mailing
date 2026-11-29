@@ -41,6 +41,22 @@ if ($a === 'upload' && $isPost) {
     return;
 }
 
+/* ---------- «Escribir con IA» (llamado por JavaScript desde el editor) ---------- */
+if ($a === 'ai' && $isPost) {
+    header('Content-Type: application/json');
+    $key = 'ai:' . (int)$_SESSION['uid'];
+    try {
+        if (!throttle_ok($key, 60, 3600)) throw new RuntimeException('Demasiadas peticiones a la IA en la última hora. Espere un poco.');
+        throttle_hit($key);
+        $text = ai_write_email((string)($_POST['accion'] ?? ''), (string)($_POST['idea'] ?? ''), (string)($_POST['draft'] ?? ''),
+            (string)($_POST['subject'] ?? ''), lang_of($_POST['lang'] ?? 'es'));
+        echo json_encode(['ok' => true, 'text' => $text], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) {
+        echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    }
+    return;
+}
+
 /* ---------- Procesar un lote de la cola (llamado por JavaScript) ---------- */
 if ($a === 'process' && $isPost) {
     header('Content-Type: application/json');
@@ -320,9 +336,10 @@ if ($a === 'edit') {
     </div>
     <div class="split editing">
       <div>
-        <div class="card editor" data-brand="<?= brand_color() ?>">
+        <div class="card editor" data-brand="<?= brand_color() ?>"<?= !$m['id'] && ai_enabled() ? ' data-ai-start' : '' ?>>
           <div class="toolbar">
             <span class="tlabel">Añadir:</span>
+            <?php if (ai_enabled()): ?><button type="button" class="ai-w-btn" data-act="ai" title="Escribir el texto del correo con IA, o mejorar el párrafo elegido">✨ Escribir con IA</button><?php endif ?>
             <button type="button" data-add="text">Texto</button>
             <button type="button" data-add="title">Título</button>
             <button type="button" data-add="image">Imagen</button>

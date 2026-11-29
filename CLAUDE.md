@@ -12,7 +12,8 @@ El usuario (Igor) escribe en español: responder en español.
 - `lib/`: `boot.php` (esquema, ajustes, layout del panel con barra lateral), `security.php` (cabeceras, throttle, SSRF,
   canonical host), `mailer.php` (render de correos, cola, SMTP, encuestas, agradecimientos), `modern.php` (temas
   «Moderno» y bloques), `media.php` (biblioteca y migraciones `migrate()`), `auto.php` (NPS trimestral, generador de
-  newsletter desde WordPress), `xlsx.php`, `seed.php`.
+  newsletter desde WordPress), `ai.php` («Escribir con IA» con OpenAI; clave y modelo en Ajustes, por defecto
+  `gpt-5.6-luna`), `xlsx.php`, `seed.php`.
 - `pages/`: una por pestaña del panel (contactos, etiquetas, correos, estadísticas, biblioteca, temas, encuestas, automatización,
   privacidad, ajustes). Los temas propios (pestaña Temas, `lib/themes.php`) se guardan en el ajuste `custom_themes` con slug `propio-N`.
 - `themes/*.html`: plantillas de correo con marcadores `{{...}}` (tablas, estilos en línea, compatibles con Outlook).

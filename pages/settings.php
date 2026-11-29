@@ -8,6 +8,10 @@ if ($a === 'save' && $isPost) {
     foreach ($fields as $f) if (isset($_POST[$f])) set_setting($f, trim((string)$_POST[$f]));
     if (setting('google_review_url') !== '' && !preg_match('#^https?://#i', setting('google_review_url'))) set_setting('google_review_url', '');
     if (isset($_POST['smtp_pass'])) set_setting('smtp_pass', (string)$_POST['smtp_pass']);
+    // IA: la clave no se vuelve a mostrar; vacío = se queda la guardada
+    if (!empty($_POST['openai_forget'])) set_setting('openai_key', '');
+    elseif (trim((string)($_POST['openai_key'] ?? '')) !== '') set_setting('openai_key', trim((string)$_POST['openai_key']));
+    if (isset($_POST['openai_model'])) set_setting('openai_model', preg_match('/^[\w.\-:]{1,60}$/', trim((string)$_POST['openai_model'])) ? trim((string)$_POST['openai_model']) : '');
     $msg = 'Ajustes guardados.';
     // Dirección de la aplicación: base de todos los enlaces y de las cookies. Se guarda en data/config.php.
     if (isset($_POST['base_url'])) {
@@ -172,6 +176,13 @@ layout_start('Ajustes', 'settings'); ?>
     <h3>Tarea programada (cron)</h3>
     <p class="muted">Para que la cola se envíe sola aunque cierre el navegador, cree en el panel del hosting una tarea cada 5 minutos con esta dirección:</p>
     <pre class="code">wget -q -O /dev/null "<?= e($cron) ?>"</pre>
+    <h3 id="ia">Inteligencia artificial</h3>
+    <p class="muted">Con una clave de OpenAI aparece «Escribir con IA» en el editor de correos: escribe el texto a partir de una idea y mejora, acorta o hace más formal lo escrito. Solo se envía a OpenAI la idea, el texto y el asunto, nunca los datos de los contactos.</p>
+    <div class="row2">
+      <label>Clave de la API de OpenAI<input type="password" name="openai_key" id="openai_key" value="" autocomplete="new-password" placeholder="<?= ai_enabled() ? 'Guardada (termina en ' . e(substr(setting('openai_key'), -4)) . '); vacío = no cambiar' : 'sk-…' ?>"></label>
+      <label>Modelo<input name="openai_model" value="<?= $s('openai_model') ?>" placeholder="<?= AI_DEFAULT_MODEL ?>"></label>
+    </div>
+    <?php if (ai_enabled()): ?><label class="check"><input type="checkbox" name="openai_forget" value="1"> Borrar la clave guardada (desactiva «Escribir con IA»)</label><?php endif ?>
     <h3>Panel</h3>
     <div class="row2">
       <label>Pestaña que se abre al entrar

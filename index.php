@@ -5,6 +5,7 @@ require __DIR__ . '/lib/xlsx.php';
 require __DIR__ . '/lib/mailer.php';
 require __DIR__ . '/lib/media.php';
 require __DIR__ . '/lib/auto.php';
+require __DIR__ . '/lib/ai.php';
 
 security_headers();
 if (cfg()) { enforce_canonical(); migrate(); }

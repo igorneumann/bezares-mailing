@@ -563,6 +563,72 @@
       pick(first);
       if (a.b.dataset.add === 'image') openPicker(url => { node.src = url; sync(); select(node, 'image'); });
     });
+    /* «Escribir con IA»: un cuadro con la idea y Escribir / Mejorar / Más corto / Más formal (index.php?p=emails&a=ai).
+       Con un párrafo elegido lo puede mejorar; si no, escribe texto nuevo debajo del elemento elegido (o al final).
+       En un correo nuevo es el bloque por defecto: el cuadro ocupa el sitio del texto de ejemplo hasta que hay texto o se cierra. */
+    const aiBtn = $('[data-act=ai]', ed);
+    if (aiBtn) {
+      const startHtml = canvas.innerHTML; // el texto de ejemplo de un correo nuevo («Hola…», «Escriba aquí…»)
+      const HINT = 'Escriba en una frase de qué trata. Por ejemplo: invita a los clientes a nuestro stand en la feria, pabellón B5';
+      const aiBox = el('div', { className: 'ai-w' });
+      aiBox.innerHTML = '<b class="ai-w-title"></b><textarea class="ai-w-idea" rows="2" aria-label="De qué trata el texto"></textarea><div class="ai-w-acts">' +
+        '<button type="button" class="btn small primary" data-a="write">Escribir</button><button type="button" class="btn small" data-a="improve">Mejorar el párrafo</button>' +
+        '<button type="button" class="btn small" data-a="shorter">Más corto</button><button type="button" class="btn small" data-a="formal">Más formal</button>' +
+        '<button type="button" class="btn small ai-w-x" data-a="close"></button></div><p class="ai-w-msg" hidden></p>';
+      const idea = $('.ai-w-idea', aiBox), aiMsg = $('.ai-w-msg', aiBox);
+      let aiBlock = null, aiStart = false;
+      const say = (t, bad) => { aiMsg.hidden = !t; aiMsg.textContent = t || ''; aiMsg.classList.toggle('bad', !!bad); };
+      const aiClose = () => { aiBox.remove(); wrap.classList.remove('ai-starting'); aiStart = false; place(); };
+      const aiOpen = start => {
+        if (aiBox.isConnected && !start) { aiClose(); return; } // el mismo botón lo cierra
+        aiStart = start;
+        aiBlock = !start && sel && canvas.contains(sel) ? topOf(sel) : null;
+        aiBox.classList.toggle('ai-w-start', start);
+        $('.ai-w-title', aiBox).textContent = start ? '✨ Escriba este correo con IA' : '✨ Escribir con IA';
+        $('[data-a=close]', aiBox).textContent = start ? 'Escribir sin IA' : '✕';
+        $('[data-a=close]', aiBox).title = start ? 'Cerrar y escribir el correo a mano' : 'Cerrar';
+        idea.placeholder = HINT;
+        say(aiBlock && aiBlock.tagName === 'P' ? 'Párrafo elegido: «Mejorar», «Más corto» y «Más formal» lo cambian; «Escribir» añade texto debajo.' : '');
+        if (start) { wrap.classList.add('ai-starting'); wrap.prepend(aiBox); } else $('.toolbar', ed).after(aiBox);
+        idea.focus();
+      };
+      const aiRun = async a => {
+        const block = aiBlock && canvas.contains(aiBlock) ? aiBlock : null;
+        const fd = new FormData();
+        fd.append('_csrf', window.CSRF); fd.append('accion', a); fd.append('idea', idea.value);
+        fd.append('draft', block && block.tagName === 'P' ? block.textContent.trim() : '');
+        fd.append('subject', ($('[name=subject]') || {}).value || ''); fd.append('lang', ($('[name=lang]') || {}).value || 'es');
+        const btns = $$('button', aiBox);
+        btns.forEach(b => { b.disabled = true; }); say('Escribiendo…');
+        try {
+          const d = await (await fetch('index.php?p=emails&a=ai', { method: 'POST', body: fd })).json();
+          if (!d.ok) { say(d.error || 'No se ha podido escribir. Inténtelo de nuevo.', true); return; }
+          commit();
+          const t = document.createElement('template');
+          t.innerHTML = d.text.split(/\n{2,}/).map(p => '<p>' + esc(p.trim()).replace(/\n/g, '<br>') + '</p>').join('');
+          const nodes = [...t.content.children];
+          if (aiStart && canvas.innerHTML === startHtml) { canvas.innerHTML = ''; canvas.append(t.content); } // el ejemplo, sin tocar: se sustituye
+          else if (a !== 'write' && block && block.tagName === 'P') block.replaceWith(t.content);
+          else if (block) block.after(t.content); else canvas.append(t.content);
+          sync(); commit();
+          if (aiStart) { // ya hay correo: el cuadro pasa a la barra, con Mejorar, Más corto y Más formal
+            wrap.classList.remove('ai-starting'); aiBox.classList.remove('ai-w-start'); aiStart = false;
+            $('.ai-w-title', aiBox).textContent = '✨ Escribir con IA'; $('[data-a=close]', aiBox).textContent = '✕';
+            $('.toolbar', ed).after(aiBox);
+          }
+          aiBlock = nodes[nodes.length - 1] || null;
+          if (nodes[0]) { select(nodes[0], 'text'); nodes[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' }); aiBlock = nodes[0].tagName === 'P' && nodes.length === 1 ? nodes[0] : aiBlock; }
+          say('Listo: revise el texto antes de enviar. Se puede deshacer con «Deshacer».');
+        } catch (e) { say('No se ha podido escribir. Inténtelo de nuevo.', true); }
+        finally { btns.forEach(b => { b.disabled = false; }); }
+      };
+      idea.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); aiRun('write'); } if (e.key === 'Escape') aiClose(); });
+      aiBox.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { if (b.dataset.a === 'close') aiClose(); else aiRun(b.dataset.a); } });
+      aiBtn.addEventListener('click', () => aiOpen(false));
+      // al elegir otro párrafo con el cuadro abierto, «Mejorar» trabaja sobre ese
+      canvas.addEventListener('click', () => { if (aiBox.isConnected && !aiStart && sel && canvas.contains(sel)) aiBlock = topOf(sel); });
+      if (ed.hasAttribute('data-ai-start')) aiOpen(true); // correo nuevo: empieza escribiendo con IA, dentro del correo
+    }
     $('[data-act=var]', ed).addEventListener('change', e => {
       const v = e.target.value; e.target.value = '';
       if (!v) return;
