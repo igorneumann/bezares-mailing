@@ -1,5 +1,6 @@
 <?php
-/* Tarea programada: ejecuta las automatizaciones (NPS periódico) y envía un lote de la cola. Uso:
+/* Tarea programada: ejecuta las automatizaciones (NPS periódico), aplica una vez al día los plazos de conservación
+   del RGPD y envía un lote de la cola. Uso:
      - Web:  https://sudominio/cron.php?key=CLAVE   (la clave está en Ajustes)
      - CLI:  php cron.php */
 declare(strict_types=1);
@@ -14,5 +15,7 @@ header('Content-Type: text/plain; charset=UTF-8');
 migrate();
 set_setting('cron_last', now());
 foreach (automation_run() as $line) echo $line, "\n";
+// RGPD: plazos de conservación, una vez al día
+try { foreach (gdpr_retention() as $line) echo $line, "\n"; } catch (Throwable $e) { echo 'RGPD: ERROR ', $e->getMessage(), "\n"; }
 $r = process_queue();
 echo "enviados={$r['sent']} fallidos={$r['failed']} pendientes={$r['pending']}" . ($r['limited'] ? ' (límite por hora alcanzado)' : '') . "\n";

@@ -257,13 +257,19 @@ if ($a === 'save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $prev = (string)val('SELECT status FROM contacts WHERE id = ?', [$id]);
             q('UPDATE contacts SET email=?, nombre=?, apellidos=?, empresa=?, tags=?, status=? WHERE id=?', [...$d, $id]);
             q('UPDATE contacts SET unsub_tags = ? WHERE id = ?', [$optouts, $id]);
+            // Registro RGPD: alta o baja marcadas a mano
+            if ($prev !== $st && $st === 'subscribed') gdpr_consent($id, $email, 'newsletter', true, 'Cambio manual en el panel (' . ($STATUS[$prev] ?? $prev) . ' → Suscrito)');
+            if ($prev !== $st && $prev === 'subscribed' && $st === 'unsubscribed') gdpr_consent($id, $email, 'newsletter', false, 'Cambio manual en el panel (Suscrito → Baja)');
             if ($st !== 'subscribed' && $st !== 'pending' && $prev !== $st) {
                 // Baja o rebote marcados a mano: se anotan y se anulan los enlaces de confirmación pendientes
                 q('UPDATE contacts SET unsub_at = ? WHERE id = ?', [now(), $id]);
                 q('DELETE FROM confirmations WHERE contact_id = ?', [$id]);
             }
         }
-        else q('INSERT INTO contacts (email, nombre, apellidos, empresa, tags, status, token, created_at, unsub_tags) VALUES (?,?,?,?,?,?,?,?,?)', [...$d, token(), now(), $optouts]);
+        else {
+            $id = insert('INSERT INTO contacts (email, nombre, apellidos, empresa, tags, status, token, created_at, unsub_tags) VALUES (?,?,?,?,?,?,?,?,?)', [...$d, token(), now(), $optouts]);
+            if ($st === 'subscribed') gdpr_consent($id, $email, 'newsletter', true, 'Alta manual en el panel');
+        }
         flash('Contacto guardado.');
         redirect('index.php?p=contacts');
     }
@@ -288,7 +294,7 @@ function back_to_list(): string
 if ($a === 'delete' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $ids = bulk_ids();
     db()->beginTransaction();
-    foreach ($ids as $id) { q('DELETE FROM contacts WHERE id = ?', [$id]); q('DELETE FROM confirmations WHERE contact_id = ?', [$id]); }
+    foreach ($ids as $id) { q('DELETE FROM contacts WHERE id = ?', [$id]); q('DELETE FROM confirmations WHERE contact_id = ?', [$id]); q('UPDATE gdpr_consents SET contact_id = NULL WHERE contact_id = ?', [$id]); }
     db()->commit();
     flash($ids ? count($ids) . ' contacto(s) eliminado(s).' : 'No se ha seleccionado ningún contacto.', $ids ? 'ok' : 'err');
     redirect(back_to_list());
@@ -321,6 +327,21 @@ if (($a === 'tagadd' || $a === 'tagdel') && $_SERVER['REQUEST_METHOD'] === 'POST
     redirect(back_to_list());
 }
 
+/* ---------- Registrar un consentimiento a mano (RGPD) ---------- */
+if ($a === 'consent' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $c = one('SELECT * FROM contacts WHERE id = ?', [(int)($_POST['id'] ?? 0)]);
+    $purpose = (string)($_POST['purpose'] ?? '');
+    $source = trim((string)($_POST['source'] ?? ''));
+    if (!$c) { flash('El contacto no existe.', 'err'); redirect('index.php?p=contacts'); }
+    if (!isset(GDPR_PURPOSES[$purpose])) flash('Elija la finalidad.', 'err');
+    elseif ($source === '') flash('Indique de dónde procede (por ejemplo: «Contrato firmado el 03/11/2026»).', 'err');
+    else {
+        gdpr_consent((int)$c['id'], $c['email'], $purpose, ($_POST['granted'] ?? '1') === '1', 'Registro manual: ' . $source, trim((string)($_POST['wording'] ?? '')));
+        flash('Consentimiento registrado.');
+    }
+    redirect('index.php?p=contacts&a=edit&id=' . (int)$c['id'] . '#rgpd');
+}
+
 /* ---------- Formulario ---------- */
 if ($a === 'edit') {
     $id = (int)($_GET['id'] ?? 0);
@@ -342,6 +363,44 @@ if ($a === 'edit') {
       <label>Estado<select name="status"><?php foreach ($STATUS as $k => $l): ?><option value="<?= $k ?>" <?= $c['status'] === $k ? 'selected' : '' ?>><?= $l ?></option><?php endforeach ?></select></label>
       <button class="btn primary">Guardar</button>
     </form>
+    <?php if ($c['id']): $hist = gdpr_consents_of($c); $cur = gdpr_current($hist); ?>
+    <div class="card" id="rgpd">
+      <div class="head" style="margin-bottom:.6rem"><h2 style="margin:0">Consentimientos (RGPD)</h2>
+        <a class="btn small" href="index.php?p=privacy&a=export&email=<?= e(rawurlencode($c['email'])) ?>">Exportar sus datos (JSON)</a></div>
+      <div class="card table" style="box-shadow:none;margin:0 0 1rem"><table>
+        <thead><tr><th>Finalidad</th><th>Estado actual</th><th>Desde</th><th>Fuente</th></tr></thead>
+        <tbody><?php foreach (GDPR_PURPOSES as $k => $l): $r = $cur[$k] ?? null; ?>
+          <tr><td><?= e($l) ?></td>
+            <td><?= $r ? ($r['granted'] ? '<span class="pill subscribed">Otorgado</span>' : '<span class="pill unsubscribed">Retirado</span>') : '<span class="muted">Sin registro</span>' ?></td>
+            <td class="nowrap"><?= $r ? e(fecha($r['at'])) : '' ?></td><td><?= $r ? e($r['source']) : '' ?></td></tr>
+        <?php endforeach ?></tbody>
+      </table></div>
+      <?php if ($hist): ?>
+      <details><summary>Historial completo (<?= count($hist) ?>)</summary>
+        <div class="card table" style="box-shadow:none;margin:.6rem 0 0"><table>
+          <thead><tr><th>Fecha</th><th>Finalidad</th><th></th><th>Fuente</th><th>Texto aceptado</th><th>IP</th></tr></thead>
+          <tbody><?php foreach ($hist as $r): ?>
+            <tr><td class="nowrap"><?= e(fecha($r['at'])) ?></td><td><?= e(GDPR_PURPOSES[$r['purpose']] ?? $r['purpose']) ?></td>
+              <td><?= $r['granted'] ? '<span class="pill subscribed">Otorgado</span>' : '<span class="pill unsubscribed">Retirado</span>' ?></td>
+              <td><?= e($r['source']) ?></td><td class="muted" style="font-size:.85rem"><?= e($r['wording']) ?></td><td class="muted nowrap"><?= e($r['ip']) ?></td></tr>
+          <?php endforeach ?></tbody>
+        </table></div>
+      </details>
+      <?php endif ?>
+      <details style="margin-top:.8rem"><summary>Registrar un consentimiento a mano</summary>
+        <form method="post" action="index.php?p=contacts&a=consent" class="form" style="margin-top:.6rem">
+          <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
+          <div class="row2">
+            <label>Finalidad<select name="purpose"><?php foreach (GDPR_PURPOSES as $k => $l): ?><option value="<?= $k ?>"><?= e($l) ?></option><?php endforeach ?></select></label>
+            <label>Acción<select name="granted"><option value="1">Lo otorga</option><option value="0">Lo retira</option></select></label>
+          </div>
+          <label>Fuente (de dónde procede)<input name="source" maxlength="200" required placeholder="Contrato firmado el 03/11/2026, llamada telefónica, formulario en papel…"></label>
+          <label>Texto aceptado (opcional)<textarea name="wording" rows="2" maxlength="2000"></textarea></label>
+          <button class="btn">Registrar</button>
+        </form>
+      </details>
+    </div>
+    <?php endif ?>
     <?php layout_end(); return;
 }
 

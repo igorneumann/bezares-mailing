@@ -21,7 +21,7 @@ function media_is_doc(string $name): bool { return isset(DOC_TYPES[strtolower(pa
 function media_mime(string $name): string
 {
     $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-    return DOC_TYPES[$ext][0] ?? (['png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'webp' => 'image/webp'][$ext] ?? 'application/octet-stream');
+    return DOC_TYPES[$ext][0] ?? (['json' => 'application/json', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'webp' => 'image/webp'][$ext] ?? 'application/octet-stream');
 }
 
 /** $kind: 'image', 'file' (documentos) o '' (todo). */
@@ -419,7 +419,7 @@ function media_usage(string $name): array
 function migrate(): void
 {
     $v = (int)setting('schema', '1');
-    if ($v >= 12) return;
+    if ($v >= 13) return;
     $try = function (string $sql) { try { db()->exec($sql); } catch (Throwable $e) { /* ya existe */ } };
     if ($v < 2) $try('ALTER TABLE emails ADD COLUMN attachments TEXT');
     // v3: tabla de campañas NPS automáticas (CREATE TABLE IF NOT EXISTS del esquema completo)
@@ -475,6 +475,10 @@ function migrate(): void
     $try('ALTER TABLE questions ADD COLUMN config TEXT');
     $try('ALTER TABLE surveys ADD COLUMN config TEXT');
     set_setting('schema', '12');
+    // v13: herramientas RGPD. Tablas gdpr_consents, gdpr_log y gdpr_requests (las crea el CREATE TABLE de arriba)
+    foreach (['CREATE INDEX ix_gdpr_consents_contact ON gdpr_consents (contact_id)', 'CREATE INDEX ix_gdpr_consents_email ON gdpr_consents (email)',
+        'CREATE INDEX ix_gdpr_requests_token ON gdpr_requests (token_hash)'] as $sql) $try($sql);
+    set_setting('schema', '13');
     if ($v < 4 && function_exists('nps_bilingual_setup')) { try { nps_bilingual_setup(); } catch (Throwable $e) {} }
     try { nps_notify_setup(); } catch (Throwable $e) {}
 }

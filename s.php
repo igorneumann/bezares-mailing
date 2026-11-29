@@ -50,6 +50,7 @@ $email = $contact ? $contact['email'] : norm_email((string)($in['email'] ?? ''))
 // Respuestas limpias según el tipo; las de las preguntas que no se muestran (condiciones) quedan vacías
 $values = sf_values($questions, $in);
 $scfg = json_decode((string)($survey['config'] ?? ''), true) ?: [];
+$consentText = sf_consent_text($scfg, $lang); // casilla de consentimiento RGPD ('' si la encuesta no la tiene)
 
 $thanks = L($survey, 'thanks', $lang) ?: tr('thanks', $lang);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -68,6 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$contact && time() - $ts < 2) public_message($title, $thanks, 'ok', $lang);
     if (!valid_email($email)) $errors['email'] = tr('bad_email', $lang);
     $errors += sf_errors($questions, $values, $in, $lang, tr('required', $lang));
+    if ($consentText !== '' && empty($_POST['gdpr_consent'])) $errors['consent'] = $lang === 'en' ? 'Please tick the box to send your answer.' : 'Marque la casilla para poder enviar su respuesta.';
     if (!$errors) {
         $verified = $contact !== null;
         if (survey_limit_reached($survey, $email, $verified)) public_message($title, tr('already', $lang), 'ok', $lang);
@@ -77,6 +79,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             [$survey['id'], $verified ? $contact['id'] : null, $email, now(), $lang, $verified ? 1 : 0]);
         foreach ($questions as $q) if ($q['type'] !== 'section') q('INSERT INTO answers (response_id, question_id, value) VALUES (?,?,?)', [$rid, $q['id'], $values[$q['id']]]);
         db()->commit();
+        if ($consentText !== '') gdpr_consent($verified ? (int)$contact['id'] : null, $email, 'forms', true,
+            'Encuesta «' . $survey['title'] . '»' . ($verified ? ' (enlace personal)' : ' (formulario público: correo sin verificar)'), $consentText);
         survey_notify($survey, $questions, $values, $email, $contact, $lang, $verified); // aviso interno, si la encuesta lo tiene configurado
         // Agradecimiento al cliente: se envía después de mostrarle la página de gracias, para que no espere al servidor de correo
         register_shutdown_function(function () use ($survey, $questions, $values, $contact, $lang, $verified) {
@@ -109,6 +113,12 @@ public_start($title, $lang); ?>
 
   <?php foreach ($questions as $q) echo sf_field($q, (string)$values[$q['id']], $lang, ['name' => 'q' . $q['id'], 'label' => L($q, 'label', $lang), 'opts' => $optionMap($q),
       'lowhigh' => in_array($q['type'], ['nps', 'rating'], true) ? [tr('low_' . $q['type'], $lang), tr('high_' . $q['type'], $lang)] : [], 'error' => $errors[$q['id']] ?? '']); ?>
+  <?php if ($consentText !== ''): ?>
+  <fieldset class="sf-consent <?= isset($errors['consent']) ? 'bad' : '' ?>" data-req="1">
+    <label class="check"><input type="checkbox" name="gdpr_consent" value="1" <?= !empty($_POST['gdpr_consent']) ? 'checked' : '' ?>> <span><?= e($consentText) ?></span></label>
+    <?php if (isset($errors['consent'])): ?><p class="error"><?= e($errors['consent']) ?></p><?php endif ?>
+  </fieldset>
+  <?php endif ?>
   <button class="btn primary big" data-sf-submit><?= tr('send', $lang) ?></button>
 </form>
 <script src="assets/encuesta.js" defer></script>

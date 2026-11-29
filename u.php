@@ -30,6 +30,7 @@ function unsubscribe_all(array $c): void
     q("UPDATE contacts SET status = 'unsubscribed', unsub_at = ? WHERE id = ?", [now(), $c['id']]);
     q('DELETE FROM confirmations WHERE contact_id = ?', [$c['id']]); // ningún enlace de confirmación anterior podrá reactivarlo
     q("UPDATE queue SET status = 'skipped', error = 'Baja' WHERE contact_id = ? AND status = 'pending'", [$c['id']]);
+    gdpr_consent((int)$c['id'], $c['email'], 'newsletter', false, 'Enlace de baja: todas las comunicaciones');
 }
 function unsubscribe_list(array $c, string $tag): void
 {
@@ -38,6 +39,7 @@ function unsubscribe_list(array $c, string $tag): void
     q("UPDATE queue SET status = 'skipped', error = 'Baja del listado' WHERE contact_id = ? AND status = 'pending'
         AND send_id IN (SELECT id FROM sends WHERE tag = ?)", [$c['id'], $tag]);
     q('DELETE FROM confirmations WHERE contact_id = ? AND tags LIKE ?', [$c['id'], '%,' . $tag . ',%']);
+    gdpr_consent((int)$c['id'], $c['email'], 'newsletter', false, 'Enlace de baja: listado «' . $tag . '»' . (empty($_POST['do']) ? ' (baja en un clic del programa de correo)' : ''));
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -45,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($do === 'resub' || $do === 'resub_list') {
         $wanted = $do === 'resub_list' && $tag !== '' ? [$tag] : [];
         $needs = $c['status'] !== 'subscribed' || ($wanted && in_array($tag, optouts($c), true));
-        if ($needs) { try { send_confirmation($c, $lang, $wanted); } catch (Throwable $e) {} }
+        if ($needs) { try { send_confirmation($c, $lang, $wanted, ['via' => 'petición desde la página de baja']); } catch (Throwable $e) {} }
         public_message(tr('unsub_t', $lang), sprintf(tr('resub_sent', $lang), $c['email']), 'ok', $lang);
     }
     // Para las estadísticas: el correo desde el que se dio de baja

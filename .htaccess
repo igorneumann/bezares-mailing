@@ -8,3 +8,9 @@
     Deny from all
   </IfModule>
 </FilesMatch>
+
+# Dirección corta del formulario RGPD: /privacidad -> privacidad.php
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^privacidad/?$ privacidad.php [L,QSA]
+</IfModule>

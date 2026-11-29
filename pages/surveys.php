@@ -30,7 +30,9 @@ if ($a === 'save' && $isPost) {
     q('UPDATE surveys SET thank_es = ?, thank_en = ?, thank_min = ? WHERE id = ?',
         [$emailOk($_POST['thank_es'] ?? 0), $emailOk($_POST['thank_en'] ?? 0), max(0, min(10, (int)($_POST['thank_min'] ?? 0))), $id]);
     $steps = in_array($_POST['steps'] ?? '', ['question', 'section'], true) ? $_POST['steps'] : '';
-    q('UPDATE surveys SET config = ? WHERE id = ?', [json_encode(['steps' => $steps]), $id]);
+    $scfgNew = ['steps' => $steps];
+    if (!empty($_POST['consent'])) $scfgNew += ['consent' => 1, 'consent_es' => mb_substr(trim((string)($_POST['consent_es'] ?? '')), 0, 1000), 'consent_en' => mb_substr(trim((string)($_POST['consent_en'] ?? '')), 0, 1000)];
+    q('UPDATE surveys SET config = ? WHERE id = ?', [json_encode($scfgNew, JSON_UNESCAPED_UNICODE), $id]);
     $keep = [];
     $pos = 0;
     $map = []; // posición en el formulario => id (para las condiciones, que solo miran preguntas anteriores)
@@ -395,6 +397,12 @@ if ($a === 'edit') {
         <label class="check"><input type="checkbox" name="active" data-active <?= $s['active'] ? 'checked' : '' ?>> Encuesta abierta (admite respuestas)</label>
         <label class="check"><input type="checkbox" name="is_public" <?= $s['is_public'] ? 'checked' : '' ?>> Encuesta pública: permitir responder sin enlace personal (escribiendo el correo)</label>
         <p class="muted" style="margin:-.4rem 0 0 1.6rem">Esas respuestas quedan marcadas «sin verificar»: el correo lo escribe quien responde y puede no ser suyo. Desactívelo cuando importe saber quién responde (por ejemplo, el NPS).</p>
+        <label class="check"><input type="checkbox" name="consent" <?= !empty($scfg['consent']) ? 'checked' : '' ?>> Casilla de consentimiento obligatoria (RGPD) al final del formulario</label>
+        <p class="muted" style="margin:-.4rem 0 0 1.6rem">Cada respuesta deja constancia en el historial de consentimientos del contacto («Tratamiento de los datos de formularios y encuestas»), con el título de la encuesta y el texto aceptado.</p>
+        <div class="row2">
+          <label>Texto de la casilla<textarea name="consent_es" rows="2" maxlength="1000" placeholder="<?= e(sf_consent_default('es')) ?>"><?= e($scfg['consent_es'] ?? '') ?></textarea></label>
+          <label class="en">En inglés<textarea name="consent_en" rows="2" maxlength="1000" lang="en" placeholder="<?= e(sf_consent_default('en')) ?>"><?= e($scfg['consent_en'] ?? '') ?></textarea></label>
+        </div>
       </div>
       <?php if ($s['id']): ?>
       <div class="card"><button class="btn danger small" form="sf-delete">Eliminar encuesta</button> <span class="muted">Borra también todas sus respuestas.</span></div>

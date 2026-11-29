@@ -10,6 +10,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', '0');
 
 require_once __DIR__ . '/security.php';
+require_once __DIR__ . '/gdpr.php';
 
 /* Ninguna respuesta de la aplicación se puede guardar en caché: hay hostings (Plesk con «caché de nginx») que, si no
    se indica, sirven la respuesta guardada sin ejecutar PHP, y entonces cron.php no hace nada, las aperturas no se
@@ -106,6 +107,13 @@ function schema_sql(string $driver): array
             tag VARCHAR(190) NOT NULL DEFAULT '', sent_at VARCHAR(19) NOT NULL, reminder_at VARCHAR(19), results_at VARCHAR(19),
             reminder_done INT NOT NULL DEFAULT 0, results_done INT NOT NULL DEFAULT 0, note VARCHAR(500), email_en_id INT, send_en_id INT)",
         "remember_tokens (id $pk, user_id INT NOT NULL, selector VARCHAR(24) NOT NULL UNIQUE, hash VARCHAR(64) NOT NULL, expires INT NOT NULL)",
+        "gdpr_consents (id $pk, contact_id INT, email VARCHAR(190) NOT NULL, purpose VARCHAR(30) NOT NULL, granted INT NOT NULL DEFAULT 1,
+            source VARCHAR(255) NOT NULL DEFAULT '', wording TEXT, ip VARCHAR(45) NOT NULL DEFAULT '', at VARCHAR(19) NOT NULL)",
+        "gdpr_log (id $pk, at VARCHAR(19) NOT NULL, event VARCHAR(30) NOT NULL, detail VARCHAR(500) NOT NULL DEFAULT '', n INT NOT NULL DEFAULT 0)",
+        "gdpr_requests (id $pk, kind VARCHAR(20) NOT NULL, name VARCHAR(190) NOT NULL DEFAULT '', email VARCHAR(190) NOT NULL, message TEXT,
+            status VARCHAR(20) NOT NULL DEFAULT 'unverified', channel VARCHAR(20) NOT NULL DEFAULT 'web', lang VARCHAR(5) NOT NULL DEFAULT 'es',
+            token_hash VARCHAR(64), ip VARCHAR(45) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL, verified_at VARCHAR(19), due_at VARCHAR(19),
+            done_at VARCHAR(19), answer TEXT, answered_at VARCHAR(19), note TEXT)",
     ];
     $sql = [];
     foreach ($t as $def) $sql[] = "CREATE TABLE IF NOT EXISTS $def$end";
@@ -119,6 +127,9 @@ function schema_sql(string $driver): array
     $sql[] = "CREATE INDEX ix_clicks_queue ON clicks (queue_id)";
     $sql[] = "CREATE INDEX ix_questions_survey ON questions (survey_id)";
     $sql[] = "CREATE INDEX ix_remember_user ON remember_tokens (user_id)";
+    $sql[] = "CREATE INDEX ix_gdpr_consents_contact ON gdpr_consents (contact_id)";
+    $sql[] = "CREATE INDEX ix_gdpr_consents_email ON gdpr_consents (email)";
+    $sql[] = "CREATE INDEX ix_gdpr_requests_token ON gdpr_requests (token_hash)";
     return $sql;
 }
 
@@ -398,7 +409,7 @@ function brand_color(): string
 
 /* ---------- Preferencias del panel ---------- */
 
-const ADMIN_TABS = ['contacts' => 'Contactos', 'tags' => 'Etiquetas', 'emails' => 'Correos', 'stats' => 'Estadísticas', 'media' => 'Biblioteca', 'surveys' => 'Encuestas', 'auto' => 'Automatización', 'settings' => 'Ajustes'];
+const ADMIN_TABS = ['contacts' => 'Contactos', 'tags' => 'Etiquetas', 'emails' => 'Correos', 'stats' => 'Estadísticas', 'media' => 'Biblioteca', 'surveys' => 'Encuestas', 'auto' => 'Automatización', 'privacy' => 'Privacidad', 'settings' => 'Ajustes'];
 const PER_PAGE_OPTIONS = [25, 50, 100, 250, 500, 1000, 0]; // 0 = todos
 
 function default_tab(): string
@@ -425,6 +436,7 @@ const NAV_ICONS = [
     'media'    => 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 8.5h.01',
     'surveys'  => 'M9 4H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M9 2h6v4H9zM9 13l2 2 4-4',
     'auto'     => 'M13 2L4 14h7l-1 8 9-12h-7l1-8z',
+    'privacy'  => 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4',
     'settings' => 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
 ];
 function nav_icon(string $k): string

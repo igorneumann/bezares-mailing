@@ -30,3 +30,6 @@ location ~ \.(md|sqlite|sqlite3|db|bundle|example|log|bak|zip)$ {
     deny all;
     return 404;
 }
+
+# Dirección corta del formulario RGPD (opcional): /privacidad -> privacidad.php
+location = /privacidad { rewrite ^ /privacidad.php last; }

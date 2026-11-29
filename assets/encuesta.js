@@ -79,7 +79,9 @@
   var submit = form.querySelector('[data-sf-submit]');
   var bar, nav, back, next, count;
   if (mode) {
-    var all = $$('fieldset', form).filter(function (f) { return f.parentNode === form; });
+    // la casilla de consentimiento (RGPD) no es un paso: va siempre con el último
+    var consent = form.querySelector('fieldset.sf-consent');
+    var all = $$('fieldset', form).filter(function (f) { return f.parentNode === form && f !== consent; });
     steps = [];
     var page = [];
     all.forEach(function (f) {
@@ -97,6 +99,7 @@
       if (steps.length && page.every(function (f) { return f.classList.contains('sf-section'); })) steps[steps.length - 1] = steps[steps.length - 1].concat(page);
       else steps.push(page);
     }
+    if (consent && steps.length) steps[steps.length - 1].push(consent);
     if (steps.length < 2) {
       steps = null;
     } else {

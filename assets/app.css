@@ -523,3 +523,9 @@ table.tbl-compact td .act-icons{justify-content:flex-end}
   .sv-new{width:40px;height:40px;padding:0!important;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:1.4rem;line-height:1;flex:none}.sv-new span{display:none}
   .vswitch .vs-l{display:none}.vswitch a{padding:.45rem .7rem;font-size:1rem}
 }
+/* Privacidad (RGPD) */
+.pill.gdpr-new{background:#e3f0fb;color:#0b4f80}.pill.gdpr-progress{background:#fdf1dc;color:#8a5a00}.pill.gdpr-done{background:#e0f3e7;color:#1d6a3c}
+.pill.gdpr-rejected,.pill.gdpr-unverified{background:#eef0f3;color:#55606e}.pill.gdpr-late{background:#a12626;color:#fff;white-space:nowrap}
+tr.gdpr-overdue td{background:#fdf0f0}
+table.kv{border-collapse:collapse;margin-bottom:.6rem}table.kv th{text-align:left;font-weight:500;color:var(--muted);padding:.25rem 1.2rem .25rem 0;vertical-align:top;white-space:nowrap}table.kv td{padding:.25rem 0}
+.survey fieldset.sf-consent{background:#f7f9fb}

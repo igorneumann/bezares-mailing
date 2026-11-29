@@ -794,5 +794,8 @@ function confirmation_redeem(string $raw): ?array
         $contact['nombre'] ?: (string)($data['nombre'] ?? ''), $contact['apellidos'] ?: (string)($data['apellidos'] ?? ''),
         $contact['empresa'] ?: (string)($data['empresa'] ?? ''), tags_pack(array_merge(tags_list($contact['tags']), $confirmed)),
         tags_pack(array_diff(optouts($contact), $confirmed)), $contact['id']]); // volver a pedir un listado anula su baja
+    gdpr_consent((int)$contact['id'], $contact['email'], 'newsletter', true,
+        'Doble confirmación por correo' . (!empty($data['via']) ? ' (' . $data['via'] . ')' : '') . ($confirmed ? ' · listados: ' . implode(', ', $confirmed) : ''),
+        (string)($data['consent'] ?? ''));
     return one('SELECT * FROM contacts WHERE id = ?', [$contact['id']]);
 }

@@ -139,7 +139,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     else {
         throttle_hit('sub-ip:' . $ip);
         try {
-            $data = ['nombre' => $in['nombre'], 'apellidos' => $in['apellidos'], 'empresa' => $in['empresa']];
+            // Texto exacto que se aceptó (para el registro de consentimientos)
+            $wording = $both ? sprintf($S['consent'][0], $company) . ' / ' . sprintf($S['consent'][1], $company) : sprintf($S['consent'][$lang === 'en' ? 1 : 0], $company);
+            if ($privacy !== '') $wording .= ' · ' . $privacy;
+            $data = ['nombre' => $in['nombre'], 'apellidos' => $in['apellidos'], 'empresa' => $in['empresa'],
+                'consent' => $wording, 'via' => 'formulario de suscripción' . ($kiosk ? ' en modo kiosco' : '')];
+            $direct = 'Formulario de suscripción' . ($kiosk ? ' en modo kiosco' : '') . ', sin doble confirmación · listados: ' . implode(', ', $tagFor());
             $ex = one('SELECT * FROM contacts WHERE email = ?', [$email]);
             if (!$ex) {
                 if ($double) {
@@ -148,8 +153,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         [$email, $in['nombre'], $in['apellidos'], $in['empresa'], '', 'pending', token(), now()]);
                     send_confirmation(one('SELECT * FROM contacts WHERE id = ?', [$id]), $lang, $tagFor(), $data);
                 } else {
-                    insert('INSERT INTO contacts (email, nombre, apellidos, empresa, tags, status, token, created_at) VALUES (?,?,?,?,?,?,?,?)',
+                    $id = insert('INSERT INTO contacts (email, nombre, apellidos, empresa, tags, status, token, created_at) VALUES (?,?,?,?,?,?,?,?)',
                         [$email, $in['nombre'], $in['apellidos'], $in['empresa'], tags_pack($tagFor()), 'subscribed', token(), now()]);
+                    gdpr_consent($id, $email, 'newsletter', true, $direct, $wording);
                 }
             } elseif ($ex['status'] !== 'subscribed') {
                 // Baja, rebote o pendiente: la reactivación exige SIEMPRE confirmar por correo. No se toca nada hasta entonces.
@@ -163,6 +169,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 // Sin doble confirmación y ya suscrito: se añade la etiqueta del listado, sin modificar sus datos
                 q('UPDATE contacts SET tags = ? WHERE id = ?', [tags_pack(array_merge(tags_list($ex['tags']), $tagFor())), $ex['id']]);
+                gdpr_consent((int)$ex['id'], $email, 'newsletter', true, $direct, $wording);
             }
             // Misma respuesta exista o no el contacto: no se revela quién está ya suscrito o dado de baja
             sub_page($lang, $neutral);
