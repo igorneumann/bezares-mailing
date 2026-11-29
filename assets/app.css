@@ -529,3 +529,30 @@ table.tbl-compact td .act-icons{justify-content:flex-end}
 tr.gdpr-overdue td{background:#fdf0f0}
 table.kv{border-collapse:collapse;margin-bottom:.6rem}table.kv th{text-align:left;font-weight:500;color:var(--muted);padding:.25rem 1.2rem .25rem 0;vertical-align:top;white-space:nowrap}table.kv td{padding:.25rem 0}
 .survey fieldset.sf-consent{background:#f7f9fb}
+
+/* Editor de correos: arrastrar y soltar bloques (asa, recuadro, línea de destino y copia que sigue al ratón; nada de esto va en el HTML del correo) */
+.blk-hl{position:absolute;z-index:2;border:1.5px dashed rgba(0,159,227,.55);border-radius:6px;pointer-events:none}
+.blk-grip{position:absolute;z-index:4;width:28px;height:32px;padding:0;border:1px solid rgba(0,159,227,.45);border-radius:6px;background:#eef8fd;color:#2b6cb0;font-size:18px;line-height:1;cursor:grab;touch-action:none;box-shadow:0 1px 4px rgba(16,24,40,.12)}
+.blk-grip:hover{background:#dff1fb}.blk-grip:active{cursor:grabbing}.blk-grip[hidden],.blk-hl[hidden],.blk-drop[hidden]{display:none}
+.blk-drop{position:absolute;z-index:3;height:3px;border-radius:2px;background:var(--sky);pointer-events:none;box-shadow:0 0 0 2px rgba(0,159,227,.2)}
+.canvas .blk-dragging{opacity:.35;outline:2px dashed var(--sky);outline-offset:2px}
+.blk-ghost{position:fixed;z-index:200;pointer-events:none;max-height:140px;overflow:hidden;opacity:.85;background:#fff;border-radius:8px;box-shadow:0 12px 30px rgba(16,24,40,.25);padding:8px;transform:rotate(1.5deg);font-family:Helvetica,Arial,sans-serif}
+.blk-ghost-new{max-width:220px;font-size:.9rem;font-weight:600;color:var(--brand);padding:.5rem .8rem}
+body:has(.blk-ghost){cursor:grabbing;user-select:none}
+
+/* Editor de correos (diseño compacto): asunto y vista previa arriba; ajustes, cabecera, encuesta y adjuntos plegables a la derecha */
+.ml-subj{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:.6rem;margin:0 0 .9rem}
+.ml-subj label{margin:0}
+.ml-subj input{width:100%;padding:.62rem .8rem;font-size:15px;margin:0}
+.ml-subj label:first-child input{font-weight:600}
+.ml-set{padding:.75rem 1rem}
+.ml-set>summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none;font-weight:600;font-size:.95rem}
+.ml-set>summary::-webkit-details-marker{display:none}
+.ml-set>summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);opacity:.55;transition:transform .15s;margin-right:4px}
+.ml-set[open]>summary{margin-bottom:.7rem}.ml-set[open]>summary::after{transform:rotate(-135deg)}
+.ml-set label{display:block;margin-bottom:.65rem;font-size:.88rem;color:var(--muted)}
+.ml-set label>input,.ml-set label>select,.ml-set .withbtn{display:flex;width:100%;margin-top:.25rem;color:var(--ink)}
+.ml-set .withbtn input{flex:1;min-width:0}
+.ml-set .row2{gap:0 .7rem}
+.ml-set .attach{margin-top:.2rem}
+@media (max-width:900px){.ml-subj{grid-template-columns:1fr}}

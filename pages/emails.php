@@ -313,34 +313,13 @@ if ($a === 'edit') {
         <?php if ($m['id'] && val('SELECT COUNT(*) FROM sends WHERE email_id = ?', [(int)$m['id']])): ?><a class="btn" href="index.php?p=emails&a=stats&id=<?= (int)$m['id'] ?>">Estadísticas</a><?php endif ?>
         <a class="btn" href="index.php?p=emails">Volver</a>
       </div></div>
+    <?php /* Diseño compacto: asunto y vista previa en una línea arriba; el resto, en secciones plegables a la derecha */ ?>
+    <div class="ml-subj">
+      <label><span class="sr">Asunto</span><input name="subject" value="<?= e($m['subject']) ?>" required placeholder="Asunto del correo" aria-label="Asunto"></label>
+      <label><span class="sr">Texto de vista previa</span><input name="preheader" value="<?= e($m['preheader']) ?>" placeholder="Texto de vista previa (junto al asunto en la bandeja)" aria-label="Texto de vista previa (aparece junto al asunto en la bandeja de entrada)"></label>
+    </div>
     <div class="split editing">
       <div>
-        <div class="card form">
-          <div class="row2">
-            <label>Nombre interno<input name="name" value="<?= e($m['name']) ?>" required></label>
-            <label>Tema (diseño)<select name="theme"><?php foreach ($themes as $k => $l): ?><option value="<?= e($k) ?>" <?= $m['theme'] === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach ?></select></label>
-          </div>
-          <div class="row2 r31">
-            <label>Asunto<input name="subject" value="<?= e($m['subject']) ?>" required></label>
-            <label>Idioma del correo<select name="lang"><option value="es">Español</option><option value="en" <?= ($m['lang'] ?? 'es') === 'en' ? 'selected' : '' ?>>English</option></select></label>
-          </div>
-          <label>Texto de vista previa (aparece junto al asunto en la bandeja de entrada)<input name="preheader" value="<?= e($m['preheader']) ?>"></label>
-          <div class="row2">
-            <label>Imagen de cabecera (opcional; vacío = logo, o <code>encabezado-bezares.jpg</code> en el tema Comunicado)
-              <span class="withbtn"><input name="header_image" id="header_image" value="<?= e($m['header_image']) ?>" placeholder="Elija una imagen de la biblioteca"><button type="button" class="btn" data-pick="header_image">Elegir…</button></span></label>
-            <label>Encuesta enlazada<select name="survey_id"><option value="">— Ninguna —</option><?php foreach ($surveys as $s): ?><option value="<?= $s['id'] ?>" <?= (int)$m['survey_id'] === (int)$s['id'] ? 'selected' : '' ?>><?= e($s['title']) ?></option><?php endforeach ?></select></label>
-          </div>
-          <div class="attach" id="attach">
-            <span class="plabel">Archivos adjuntos</span>
-            <ul class="attlist"><?php foreach (email_attachments($m) as $n): ?>
-              <li><input type="hidden" name="attachments[]" value="<?= e($n) ?>"><span class="docicon mini <?= e(strtolower(pathinfo($n, PATHINFO_EXTENSION))) ?>"><?= e(strtoupper(pathinfo($n, PATHINFO_EXTENSION))) ?></span>
-                <a href="<?= e(media_url($n)) ?>" target="_blank"><?= e($n) ?></a> <span class="muted" data-size="<?= filesize(media_dir() . '/' . $n) ?>"><?= media_size(filesize(media_dir() . '/' . $n)) ?></span>
-                <button type="button" class="btn small danger" data-unattach title="Quitar adjunto">×</button></li>
-            <?php endforeach ?></ul>
-            <button type="button" class="btn" data-attach>+ Adjuntar desde la biblioteca…</button>
-            <p class="muted attwarn" hidden>Los adjuntos suman más de 5 MB: muchos servidores rechazan o marcan como spam los envíos masivos pesados. Si puede, enlace el documento en lugar de adjuntarlo.</p>
-          </div>
-        </div>
         <div class="card editor" data-brand="<?= brand_color() ?>">
           <div class="toolbar">
             <span class="tlabel">Añadir:</span>
@@ -371,9 +350,34 @@ if ($a === 'edit') {
           <textarea name="body" class="source" hidden><?= e($m['body']) ?></textarea>
           <input type="file" accept="image/*" data-accept-file=".pdf,.doc,.docx,.xls,.xlsx,image/*" hidden>
         </div>
-        <p class="muted">Haga clic en cualquier elemento del correo para cambiarlo en el panel de la derecha. En los temas «Newsletter» y «Moderno · Newsletter», el índice de titulares del principio se crea solo a partir de los títulos de las noticias (se ve en la vista previa). En los temas «Moderno», el logo, la fecha y las redes los pone el tema, y la imagen de cabecera es la del campo de arriba. El pie con los datos de la empresa y el <b>enlace para darse de baja</b> se añade siempre automáticamente. Si hay una encuesta enlazada y no coloca <code>{{encuesta}}</code>, las notas se añaden al final del texto.</p>
+        <p class="muted">Haga clic en cualquier elemento del correo para cambiarlo en el panel de la derecha. En los temas «Newsletter» y «Moderno · Newsletter», el índice de titulares del principio se crea solo a partir de los títulos de las noticias (se ve en la vista previa). En los temas «Moderno», el logo, la fecha y las redes los pone el tema, y la imagen de cabecera es la de «Cabecera, encuesta y adjuntos». El pie con los datos de la empresa y el <b>enlace para darse de baja</b> se añade siempre automáticamente. Si hay una encuesta enlazada y no coloca <code>{{encuesta}}</code>, las notas se añaden al final del texto.</p>
       </div>
       <div class="side">
+        <details class="card ml-set" open>
+          <summary>Ajustes del correo</summary>
+          <label>Nombre interno<input name="name" value="<?= e($m['name']) ?>" required></label>
+          <div class="row2">
+            <label>Tema (diseño)<select name="theme"><?php foreach ($themes as $k => $l): ?><option value="<?= e($k) ?>" <?= $m['theme'] === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach ?></select></label>
+            <label>Idioma del correo<select name="lang"><option value="es">Español</option><option value="en" <?= ($m['lang'] ?? 'es') === 'en' ? 'selected' : '' ?>>English</option></select></label>
+          </div>
+        </details>
+        <?php $extra = (string)$m['header_image'] !== '' || (int)$m['survey_id'] || email_attachments($m); ?>
+        <details class="card ml-set"<?= $extra ? ' open' : '' ?>>
+          <summary>Cabecera, encuesta y adjuntos</summary>
+          <label>Imagen de cabecera (opcional; vacío = logo, o <code>encabezado-bezares.jpg</code> en el tema Comunicado)
+            <span class="withbtn"><input name="header_image" id="header_image" value="<?= e($m['header_image']) ?>" placeholder="Elija una imagen de la biblioteca"><button type="button" class="btn" data-pick="header_image">Elegir…</button></span></label>
+          <label>Encuesta enlazada<select name="survey_id"><option value="">— Ninguna —</option><?php foreach ($surveys as $s): ?><option value="<?= $s['id'] ?>" <?= (int)$m['survey_id'] === (int)$s['id'] ? 'selected' : '' ?>><?= e($s['title']) ?></option><?php endforeach ?></select></label>
+          <div class="attach" id="attach">
+            <span class="plabel">Archivos adjuntos</span>
+            <ul class="attlist"><?php foreach (email_attachments($m) as $n): ?>
+              <li><input type="hidden" name="attachments[]" value="<?= e($n) ?>"><span class="docicon mini <?= e(strtolower(pathinfo($n, PATHINFO_EXTENSION))) ?>"><?= e(strtoupper(pathinfo($n, PATHINFO_EXTENSION))) ?></span>
+                <a href="<?= e(media_url($n)) ?>" target="_blank"><?= e($n) ?></a> <span class="muted" data-size="<?= filesize(media_dir() . '/' . $n) ?>"><?= media_size(filesize(media_dir() . '/' . $n)) ?></span>
+                <button type="button" class="btn small danger" data-unattach title="Quitar adjunto">×</button></li>
+            <?php endforeach ?></ul>
+            <button type="button" class="btn" data-attach>+ Adjuntar desde la biblioteca…</button>
+            <p class="muted attwarn" hidden>Los adjuntos suman más de 5 MB: muchos servidores rechazan o marcan como spam los envíos masivos pesados. Si puede, enlace el documento en lugar de adjuntarlo.</p>
+          </div>
+        </details>
         <div class="card props" id="props"></div>
         <details class="card preview" <?= $m['id'] ? '' : 'hidden' ?>>
           <summary>Vista previa con el tema (se actualiza al guardar)</summary>

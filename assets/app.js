@@ -328,6 +328,118 @@
     canvas.addEventListener('mouseup', remember);
     canvas.addEventListener('keyup', () => { remember(); place(); });
     canvas.addEventListener('input', sync);
+    /* Arrastrar y soltar bloques. Al pasar el ratón, el bloque se marca y sale un asa ⠿ a su izquierda; los bloques
+       sin texto que escribir (imágenes, botones, separadores, tablas) se cogen también directamente. Mientras se arrastra,
+       una copia sigue al ratón y una línea marca dónde cae. Todo eso va fuera del correo: no se guarda en su HTML. */
+    const grip = el('button', { type: 'button', className: 'blk-grip', title: 'Arrastrar para mover el bloque', textContent: '⠿' });
+    grip.setAttribute('aria-label', 'Arrastrar para mover el bloque');
+    const hl = el('div', { className: 'blk-hl' }), drop = el('div', { className: 'blk-drop' });
+    grip.hidden = hl.hidden = drop.hidden = true;
+    wrap.append(hl, grip, drop);
+    let hover = null, drag = null, before = undefined, ghost = null, pend = null;
+    const box = (n, pad) => { const r = n.getBoundingClientRect(), w = wrap.getBoundingClientRect(); return { left: r.left - w.left - pad, top: r.top - w.top - pad, width: r.width + pad * 2, height: r.height + pad * 2 }; };
+    const showGrip = b => {
+      hover = b && b.parentNode === canvas && !html ? b : null;
+      if (!hover) { if (!drag) grip.hidden = hl.hidden = true; return; }
+      const r = box(hover, 4);
+      Object.assign(hl.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+      Object.assign(grip.style, { left: Math.max(0, r.left - 32) + 'px', top: r.top + Math.min(r.height / 2, 22) - 16 + 'px' });
+      hl.hidden = grip.hidden = false;
+    };
+    // ¿Se puede coger el bloque directamente? (los que no tienen texto que escribir)
+    const grabbable = (b, t) => b && (t.tagName === 'IMG' || /^(TABLE|HR)$/.test(b.tagName) || (b.tagName === 'DIV' && !b.textContent.trim()));
+    // El asa está en el margen, a la izquierda del bloque: al ir hacia ella el ratón sale del bloque. Mientras siga a la
+    // altura del bloque (o encima del asa) no se esconde; fuera, se esconde con un pequeño margen de tiempo.
+    let hideT = 0;
+    const track = e => {
+      if (drag) return;
+      const b = e.target === grip || grip.contains(e.target) ? hover : (canvas.contains(e.target) ? topOf(e.target) : null);
+      if (b && b !== canvas) { clearTimeout(hideT); if (b !== hover || grip.hidden) showGrip(b); return; }
+      if (hover) {
+        const r = hover.getBoundingClientRect();
+        if (e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6) { clearTimeout(hideT); return; } // a su altura: en el margen o yendo al asa
+      }
+      clearTimeout(hideT);
+      hideT = setTimeout(() => { if (!drag) { hover = null; grip.hidden = hl.hidden = true; } }, 350);
+    };
+    wrap.addEventListener('mousemove', track);
+    wrap.addEventListener('mouseleave', () => { if (!drag) { clearTimeout(hideT); hideT = setTimeout(() => { if (!drag) { hover = null; grip.hidden = hl.hidden = true; } }, 350); } });
+    grip.addEventListener('mouseenter', () => clearTimeout(hideT));
+    canvas.addEventListener('click', () => { if (sel && canvas.contains(sel)) showGrip(topOf(sel)); }); // en el móvil, el del bloque elegido
+    // Mientras se arrastra no se selecciona texto (el lienzo deja de ser editable un momento)
+    const freeze = on => { canvas.contentEditable = on ? 'false' : 'true'; if (on) window.getSelection().removeAllRanges(); };
+    // Dónde caería en el punto (x, y): antes de qué bloque (null = al final); dibuja la línea. $skip: el bloque que se mueve
+    const spot = (e, skip) => {
+      const kids = Array.from(canvas.children).filter(k => k !== skip);
+      const at = kids.find(k => { const r = k.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; }) || null;
+      const w = wrap.getBoundingClientRect(), c = canvas.getBoundingClientRect();
+      const y = at ? at.getBoundingClientRect().top - 4 : (kids.length ? kids[kids.length - 1].getBoundingClientRect().bottom + 4 : c.top + 20);
+      Object.assign(drop.style, { left: c.left - w.left + 12 + 'px', width: c.width - 24 + 'px', top: y - w.top - 1 + 'px' });
+      drop.hidden = false;
+      // cerca de los bordes de la ventana, la página se desplaza sola
+      if (e.clientY < 70) window.scrollBy(0, -12); else if (e.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
+      return at;
+    };
+    const follow = e => { if (ghost) Object.assign(ghost.style, { left: e.clientX + 14 + 'px', top: e.clientY + 10 + 'px' }); };
+    const startDrag = (b, e) => {
+      drag = b; before = undefined;
+      freeze(true);
+      drag.classList.add('blk-dragging');
+      mark.hidden = hl.hidden = true;
+      ghost = drag.cloneNode(true);
+      ghost.className = 'blk-ghost';
+      ghost.style.width = drag.getBoundingClientRect().width + 'px';
+      document.body.append(ghost);
+      moveDrag(e);
+    };
+    const moveDrag = e => {
+      if (!drag) return;
+      before = spot(e, drag);
+      follow(e);
+      grip.hidden = true;
+    };
+    const endDrag = () => {
+      pend = null;
+      if (!drag) return;
+      freeze(false);
+      drag.classList.remove('blk-dragging');
+      if (drag.classList.length === 0) drag.removeAttribute('class'); // que no quede class="" en el HTML del correo
+      if (ghost) { ghost.remove(); ghost = null; }
+      if (before !== undefined && before !== drag.nextElementSibling) {
+        commit();
+        if (before) canvas.insertBefore(drag, before); else canvas.append(drag);
+        sync();
+        commit();
+      }
+      const moved = drag;
+      drag = null; drop.hidden = true;
+      showGrip(moved); place();
+    };
+    // desde el asa (ratón o dedo)
+    grip.addEventListener('pointerdown', e => {
+      if (!hover) return;
+      e.preventDefault();
+      grip.setPointerCapture(e.pointerId);
+      startDrag(hover, e);
+    });
+    grip.addEventListener('pointermove', moveDrag);
+    grip.addEventListener('pointerup', endDrag);
+    grip.addEventListener('pointercancel', endDrag);
+    // cogiendo el bloque directamente (ratón): empieza a arrastrar al moverse unos píxeles
+    canvas.addEventListener('mousedown', e => {
+      const b = topOf(e.target);
+      if (e.button !== 0 || html || !grabbable(b, e.target)) return;
+      pend = { b, x: e.clientX, y: e.clientY };
+    });
+    document.addEventListener('mousemove', e => {
+      if (pend && !drag && Math.abs(e.clientX - pend.x) + Math.abs(e.clientY - pend.y) > 6) { e.preventDefault(); startDrag(pend.b, e); }
+      else if (drag) moveDrag(e);
+    });
+    document.addEventListener('mouseup', () => { if (drag || pend) endDrag(); });
+    canvas.addEventListener('dragstart', e => { if (topOf(e.target)) e.preventDefault(); }); // sin el arrastre propio del navegador (imágenes)
+    // el asa no debe moverse sola si cambia el contenido o se desplaza la página
+    canvas.addEventListener('input', () => { if (hover) showGrip(hover); });
+    window.addEventListener('scroll', () => { if (hover && !drag) showGrip(hover); }, { passive: true });
     // Pegar como texto limpio: evita arrastrar estilos de Word u Outlook
     canvas.addEventListener('paste', e => {
       const t = e.clipboardData.getData('text/plain');
@@ -399,6 +511,7 @@
       survey: () => '<p>{{encuesta}}</p>'
     };
     $$('[data-add]', ed).forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.dragged) return; // se ha arrastrado hasta su sitio (abajo)
       commit();
       const t = document.createElement('template');
       t.innerHTML = blocks[b.dataset.add]();
@@ -410,6 +523,46 @@
       pick(first); node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       if (b.dataset.add === 'image') openPicker(url => { node.src = url; sync(); select(node, 'image'); });
     }));
+    // Arrastrar un bloque nuevo desde «Añadir» hasta su sitio en el correo (con el ratón; un clic sigue añadiéndolo debajo)
+    let adding = null;
+    $$('[data-add]', ed).forEach(b => b.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.pointerType !== 'mouse' || html) return;
+      adding = { b, x: e.clientX, y: e.clientY, on: false, at: undefined };
+    }));
+    document.addEventListener('pointermove', e => {
+      if (!adding) return;
+      if (!adding.on) {
+        if (Math.abs(e.clientX - adding.x) + Math.abs(e.clientY - adding.y) < 7) return;
+        adding.on = true;
+        freeze(true);
+        ghost = el('div', { className: 'blk-ghost blk-ghost-new', textContent: '+ ' + adding.b.textContent });
+        document.body.append(ghost);
+      }
+      follow(e);
+      const r = wrap.getBoundingClientRect();
+      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (inside) adding.at = spot(e, null); else { adding.at = undefined; drop.hidden = true; }
+    });
+    document.addEventListener('pointerup', () => {
+      const a = adding;
+      adding = null;
+      if (!a || !a.on) return;
+      freeze(false);
+      if (ghost) { ghost.remove(); ghost = null; }
+      drop.hidden = true;
+      a.b.dataset.dragged = '1'; // que el clic que llega al soltar no lo añada otra vez
+      setTimeout(() => { delete a.b.dataset.dragged; }, 0);
+      if (a.at === undefined) return; // soltado fuera del correo: nada
+      commit();
+      const t = document.createElement('template');
+      t.innerHTML = blocks[a.b.dataset.add]();
+      const node = t.content.firstElementChild;
+      if (a.at) canvas.insertBefore(node, a.at); else canvas.append(node);
+      sync();
+      const first = a.b.dataset.add === 'button' ? $('a', node) : (node.tagName === 'IMG' ? node : $('img', node) || node);
+      pick(first);
+      if (a.b.dataset.add === 'image') openPicker(url => { node.src = url; sync(); select(node, 'image'); });
+    });
     $('[data-act=var]', ed).addEventListener('change', e => {
       const v = e.target.value; e.target.value = '';
       if (!v) return;
