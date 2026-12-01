@@ -598,3 +598,22 @@ body:has(.blk-ghost){cursor:grabbing;user-select:none}
 .tagpick-add{border:1px dashed var(--line);background:none;border-radius:999px;padding:.3rem .75rem;font:inherit;font-size:.85rem;color:var(--muted);cursor:pointer}
 .tagpick-input{width:11rem!important;border-radius:999px!important;padding:.3rem .75rem!important;font-size:.85rem!important;margin:0!important}
 .tagpick-hint{font-size:.78rem;color:var(--muted);margin:.45rem 0 0}
+
+/* Pantallas grandes (p. ej. 2560×1440 al 100 %): el contenido aprovecha el ancho, centrado, y todo el panel se amplía un
+   poco (como el zoom del navegador). Si Windows ya amplía la pantalla (125 %, 150 %), el ancho en píxeles CSS es menor y no
+   se toca. Las alturas «100vh» se dividen por el mismo factor para que la barra lateral y las vistas previas no se salgan. */
+:root{--z:1}
+@supports (zoom:1){
+  @media (min-width:1900px){:root{--z:1.1}}
+  @media (min-width:2300px){:root{--z:1.25}}
+  @media (min-width:3000px){:root{--z:1.5}}
+  html{zoom:var(--z)}
+}
+.shell{min-height:calc(100vh / var(--z))}
+.sidebar{height:calc(100vh / var(--z))}
+.preview iframe{height:calc(100vh / var(--z) - 60px)}
+body.center{min-height:calc(100vh / var(--z))}
+.side{max-height:calc(100vh / var(--z) - 32px)}
+.sf-phone iframe{height:min(680px,calc(100vh / var(--z) - 160px))}
+@media (min-width:1500px){main.app{max-width:1760px;margin:0 auto;padding:32px 40px 70px}}
+@media (max-width:900px){.sidebar{height:auto}}

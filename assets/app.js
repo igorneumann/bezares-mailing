@@ -2,6 +2,9 @@
   'use strict';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  // Ampliación de las pantallas grandes (zoom del CSS): las medidas del ratón y de getBoundingClientRect vienen ya
+  // ampliadas y lo que se escribe en style.left/top se amplía otra vez, así que se divide por este factor.
+  const zf = () => parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   /* Diálogos y "seleccionar todo" */
@@ -110,8 +113,8 @@
     };
     const place = () => {
       if (!sel || !canvas.contains(sel) || html) { mark.hidden = true; return; }
-      const r = sel.getBoundingClientRect(), w = wrap.getBoundingClientRect();
-      Object.assign(mark.style, { left: r.left - w.left - 3 + 'px', top: r.top - w.top - 3 + 'px', width: r.width + 6 + 'px', height: r.height + 6 + 'px' });
+      const r = sel.getBoundingClientRect(), w = wrap.getBoundingClientRect(), z = zf();
+      Object.assign(mark.style, { left: (r.left - w.left) / z - 3 + 'px', top: (r.top - w.top) / z - 3 + 'px', width: r.width / z + 6 + 'px', height: r.height / z + 6 + 'px' });
       mark.dataset.label = { image: 'Imagen', button: 'Botón', link: 'Enlace', text: 'Texto' }[kind] || '';
       mark.hidden = false;
     };
@@ -337,7 +340,7 @@
     grip.hidden = hl.hidden = drop.hidden = true;
     wrap.append(hl, grip, drop);
     let hover = null, drag = null, before = undefined, ghost = null, pend = null;
-    const box = (n, pad) => { const r = n.getBoundingClientRect(), w = wrap.getBoundingClientRect(); return { left: r.left - w.left - pad, top: r.top - w.top - pad, width: r.width + pad * 2, height: r.height + pad * 2 }; };
+    const box = (n, pad) => { const r = n.getBoundingClientRect(), w = wrap.getBoundingClientRect(), z = zf(); return { left: (r.left - w.left) / z - pad, top: (r.top - w.top) / z - pad, width: r.width / z + pad * 2, height: r.height / z + pad * 2 }; };
     const showGrip = b => {
       hover = b && b.parentNode === canvas && !html ? b : null;
       if (!hover) { if (!drag) grip.hidden = hl.hidden = true; return; }
@@ -374,13 +377,14 @@
       const at = kids.find(k => { const r = k.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; }) || null;
       const w = wrap.getBoundingClientRect(), c = canvas.getBoundingClientRect();
       const y = at ? at.getBoundingClientRect().top - 4 : (kids.length ? kids[kids.length - 1].getBoundingClientRect().bottom + 4 : c.top + 20);
-      Object.assign(drop.style, { left: c.left - w.left + 12 + 'px', width: c.width - 24 + 'px', top: y - w.top - 1 + 'px' });
+      const z = zf();
+      Object.assign(drop.style, { left: (c.left - w.left) / z + 12 + 'px', width: c.width / z - 24 + 'px', top: (y - w.top) / z - 1 + 'px' });
       drop.hidden = false;
       // cerca de los bordes de la ventana, la página se desplaza sola
       if (e.clientY < 70) window.scrollBy(0, -12); else if (e.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
       return at;
     };
-    const follow = e => { if (ghost) Object.assign(ghost.style, { left: e.clientX + 14 + 'px', top: e.clientY + 10 + 'px' }); };
+    const follow = e => { if (ghost) Object.assign(ghost.style, { left: (e.clientX + 14) / zf() + 'px', top: (e.clientY + 10) / zf() + 'px' }); };
     const startDrag = (b, e) => {
       drag = b; before = undefined;
       freeze(true);
@@ -388,7 +392,7 @@
       mark.hidden = hl.hidden = true;
       ghost = drag.cloneNode(true);
       ghost.className = 'blk-ghost';
-      ghost.style.width = drag.getBoundingClientRect().width + 'px';
+      ghost.style.width = drag.getBoundingClientRect().width / zf() + 'px';
       document.body.append(ghost);
       moveDrag(e);
     };

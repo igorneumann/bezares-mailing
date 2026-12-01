@@ -171,7 +171,7 @@
     box.appendChild(tip);
     var hit = el('rect', { x: padL, y: padT, width: iw, height: ih, fill: 'transparent' }, svg);
     function show(evt) {
-      var r = svg.getBoundingClientRect(), px = (evt.touches ? evt.touches[0].clientX : evt.clientX) - r.left;
+      var r = svg.getBoundingClientRect(), k = r.width / W || 1, px = ((evt.touches ? evt.touches[0].clientX : evt.clientX) - r.left) / k; // k: ampliación (zoom) de la página
       var i = type === 'line' ? Math.round((px - padL) / (n === 1 ? 1 : iw / (n - 1))) : Math.floor((px - padL) / band);
       i = Math.max(0, Math.min(n - 1, i));
       var x = xc(i);
