@@ -359,6 +359,7 @@ if ($a === 'edit') {
       <label>Empresa<input name="empresa" value="<?= e($c['empresa']) ?>"></label>
       <label>Etiquetas (separadas por comas)<input name="tags" value="<?= e(implode(', ', tags_list($c['tags']))) ?>" placeholder="clientes, distribuidores"></label>
       <label>Bajas de listados: no recibe los envíos a estas etiquetas<input name="unsub_tags" value="<?= e(implode(', ', optouts($c))) ?>" placeholder="newsletter-es"></label>
+      <?php $allTags = all_tags(); ?><div class="tagpick" data-tagpick data-all="<?= e(json_encode(array_map(null, array_map('strval', array_keys($allTags)), array_values($allTags)), JSON_UNESCAPED_UNICODE)) ?>"><span class="tagpick-label">Etiquetas</span></div>
       <p class="muted" style="margin-top:-.5rem">Se rellena solo cuando el contacto pulsa «darse de baja» en un correo enviado a una etiqueta. Quítela solo si el contacto le ha pedido volver a recibir ese listado.</p>
       <label>Estado<select name="status"><?php foreach ($STATUS as $k => $l): ?><option value="<?= $k ?>" <?= $c['status'] === $k ? 'selected' : '' ?>><?= $l ?></option><?php endforeach ?></select></label>
       <button class="btn primary">Guardar</button>

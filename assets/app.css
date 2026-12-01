@@ -586,3 +586,15 @@ body:has(.blk-ghost){cursor:grabbing;user-select:none}
 .ai-w-start .ai-w-title{font-size:17px}
 .ai-w-start .ai-w-idea{min-height:90px;font-size:15px}
 .ai-w-start [data-a=improve],.ai-w-start [data-a=shorter],.ai-w-start [data-a=formal]{display:none}
+
+/* Etiquetas con un clic en la ficha de contacto */
+.tagpick{margin:0 0 .9rem}.tagpick-label{display:block;font-size:.85rem;font-weight:600;margin:0 0 .35rem}
+.tagpick-chips{display:flex;flex-wrap:wrap;gap:.4rem}
+.tagpick-chip{display:inline-flex;align-items:center;gap:.35rem;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:.3rem .75rem;font:inherit;font-size:.85rem;cursor:pointer;user-select:none;-webkit-touch-callout:none}
+.tagpick-chip i{font-style:normal;font-size:.72rem;color:var(--muted)}
+.tagpick-chip:hover{border-color:var(--brand)}
+.tagpick-chip.on{background:var(--brand-l);border-color:var(--brand);color:var(--brand);font-weight:600}.tagpick-chip.on i{color:var(--brand)}
+.tagpick-chip.off{background:#fdecec;border-color:#e5a3a3;color:#a12626;text-decoration:line-through}.tagpick-chip.off i{color:#a12626}
+.tagpick-add{border:1px dashed var(--line);background:none;border-radius:999px;padding:.3rem .75rem;font:inherit;font-size:.85rem;color:var(--muted);cursor:pointer}
+.tagpick-input{width:11rem!important;border-radius:999px!important;padding:.3rem .75rem!important;font-size:.85rem!important;margin:0!important}
+.tagpick-hint{font-size:.78rem;color:var(--muted);margin:.45rem 0 0}

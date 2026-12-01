@@ -894,3 +894,110 @@
     t.classList.add('m-cmp');
   });
 })();
+
+(function () {
+  'use strict';
+  // Etiquetas con un clic (ficha de contacto): todas las etiquetas como chips, las más usadas primero.
+  // Clic: el contacto tiene la etiqueta. Clic derecho o mantener pulsado: se dio de baja de ese listado.
+  // Los campos de texto «tags» y «unsub_tags» se siguen enviando igual (se ocultan y se rellenan desde aquí).
+  document.querySelectorAll('[data-tagpick]').forEach(function (box) {
+    var form = box.closest('form');
+    var tIn = form && form.querySelector('[name="tags"]'), uIn = form && form.querySelector('[name="unsub_tags"]');
+    if (!tIn) return;
+    var all = [];
+    try { all = JSON.parse(box.getAttribute('data-all') || '[]'); } catch (e) {}
+    var txt = function (k, d) { return box.getAttribute('data-t-' + k) || d; };
+    var split = function (v) { return String(v || '').split(/[,;|]/).map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean); };
+    var on = {}, off = {}, count = {};
+    split(tIn.value).forEach(function (t) { on[t] = 1; });
+    if (uIn) split(uIn.value).forEach(function (t) { off[t] = 1; });
+    all.forEach(function (a) { count[String(a[0]).toLowerCase()] = +a[1] || 0; });
+    Object.keys(on).concat(Object.keys(off)).forEach(function (t) { if (!(t in count)) count[t] = 0; });
+    [tIn, uIn].forEach(function (i) { // los campos de texto quedan en el formulario, ocultos
+      if (!i) return;
+      var w = i.closest('.field') || i.closest('label');
+      if (w) w.hidden = true;
+    });
+    var chips = document.createElement('div');
+    chips.className = 'tagpick-chips';
+    var hint = document.createElement('p');
+    hint.className = 'tagpick-hint';
+    hint.textContent = txt('hint', 'Pulsa una etiqueta para añadirla o quitarla. Clic derecho o mantener pulsado: se dio de baja de ese listado.');
+    box.appendChild(chips);
+    box.appendChild(hint);
+
+    function sync() {
+      tIn.value = Object.keys(on).join(', ');
+      if (uIn) uIn.value = Object.keys(off).join(', ');
+    }
+    function paint(b, t) {
+      b.className = 'tagpick-chip' + (off[t] ? ' off' : (on[t] ? ' on' : ''));
+      b.setAttribute('aria-pressed', on[t] || off[t] ? 'true' : 'false');
+      b.title = off[t] ? txt('off', 'Se dio de baja de este listado: no recibe sus envíos') : '';
+    }
+    function chip(t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.appendChild(document.createTextNode(t));
+      var n = document.createElement('i');
+      n.textContent = count[t] ? String(count[t]) : txt('new', 'nueva');
+      b.appendChild(n);
+      var longPress = false, timer = 0;
+      function baja() { // marcar o quitar la baja de este listado (sin quitar la etiqueta)
+        if (off[t]) { delete off[t]; } else { off[t] = 1; on[t] = 1; }
+        paint(b, t);
+        sync();
+      }
+      b.addEventListener('click', function () {
+        if (longPress) { longPress = false; return; }
+        if (off[t]) { delete off[t]; on[t] = 1; } else if (on[t]) { delete on[t]; } else { on[t] = 1; }
+        paint(b, t);
+        sync();
+      });
+      b.addEventListener('contextmenu', function (e) { e.preventDefault(); baja(); });
+      b.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'mouse') return; // con ratón: clic derecho
+        timer = setTimeout(function () { longPress = true; baja(); }, 550);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, function () { clearTimeout(timer); }); });
+      paint(b, t);
+      return b;
+    }
+    Object.keys(count).sort(function (a, b) { return count[b] - count[a] || a.localeCompare(b); }).forEach(function (t) { chips.appendChild(chip(t)); });
+
+    // + nueva etiqueta
+    var add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'tagpick-add';
+    add.textContent = txt('add', '+ nueva etiqueta');
+    chips.appendChild(add);
+    add.addEventListener('click', function () {
+      var i = document.createElement('input');
+      i.className = 'tagpick-input';
+      i.maxLength = 60;
+      i.placeholder = txt('placeholder', 'nombre de la etiqueta');
+      chips.insertBefore(i, add);
+      add.hidden = true;
+      i.focus();
+      var done = function (keep) {
+        var t = keep ? split(i.value)[0] : '';
+        i.remove();
+        add.hidden = false;
+        if (!t) return;
+        if (!(t in count)) {
+          count[t] = 0;
+          chips.insertBefore(chip(t), add);
+        }
+        on[t] = 1;
+        delete off[t];
+        chips.querySelectorAll('.tagpick-chip').forEach(function (b) { if (b.firstChild.nodeValue === t) paint(b, t); });
+        sync();
+      };
+      i.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); done(true); }
+        if (e.key === 'Escape') { e.preventDefault(); done(false); }
+      });
+      i.addEventListener('blur', function () { if (i.isConnected) done(true); });
+    });
+  });
+})();
