@@ -537,6 +537,12 @@
     const TWO = (a, b) => '<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="margin:0 0 26px;"><tr>' +
       '<td class="col2 mstack" width="50%" valign="top" style="width:50%;padding:0 12px 18px 0;">' + a + '</td>' +
       '<td class="col2 mstack" width="50%" valign="top" style="width:50%;padding:0 0 18px 12px;">' + b + '</td></tr></table>';
+    // Tres columnas (se apilan en el móvil, como las de dos): 33 % · 34 % · 33 %
+    const THREE = (a, b, c) => '<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="margin:0 0 26px;"><tr>' +
+      '<td class="col2 mstack" width="33%" valign="top" style="width:33%;padding:0 10px 18px 0;">' + a + '</td>' +
+      '<td class="col2 mstack" width="34%" valign="top" style="width:34%;padding:0 5px 18px 5px;">' + b + '</td>' +
+      '<td class="col2 mstack" width="33%" valign="top" style="width:33%;padding:0 0 18px 10px;">' + c + '</td></tr></table>';
+    const small3 = () => '<div class="full" style="margin:0 0 12px;">' + IMG(360, 240, 166, 8) + '</div>' + EYE('Categoría', SKY) + H2('Titular de la noticia', 15, 6) + P('Resumen breve…', 13, TXT, 8) + MORE('Leer más', 13);
     const small = () => '<div class="full" style="margin:0 0 14px;">' + IMG(520, 340, 252) + '</div>' + EYE('Categoría', SKY) + H2('Titular de la noticia', 17, 8) + P('Resumen breve de la noticia…', 14, TXT, 10) + MORE('Leer más', 14);
     const product = () => '<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="border:1px solid ' + LINE + ';border-radius:12px;">' +
       '<tr><td class="full" style="padding:0;">' + IMG(520, 380, 250, 0) + '</td></tr><tr><td style="padding:16px 18px 18px;">' +
@@ -548,6 +554,9 @@
     const col = '<td class="col2" width="50%" valign="top" style="width:50%;padding:0 8px 16px;font-family:' + font + ';font-size:13px;line-height:1.5;">' +
       '<img src="' + ph(520, 520) + '" alt="" style="display:block;width:100%;height:auto;border:0;">' +
       '<p style="margin:10px 0;"><strong>Título</strong></p><p style="margin:0 0 10px;">Texto…</p>' + button('Más información >', 'https://') + '</td>';
+    const col3 = '<td class="col2" width="33%" valign="top" style="width:33%;padding:0 6px 16px;font-family:' + font + ';font-size:13px;line-height:1.5;">' +
+      '<img src="' + ph(360, 360) + '" alt="" style="display:block;width:100%;height:auto;border:0;">' +
+      '<p style="margin:10px 0;"><strong>Título</strong></p><p style="margin:0 0 10px;">Texto…</p>' + button('Ver más >', 'https://') + '</td>';
     /* Tabla de datos (class="mtbl"): la primera fila puede ser de encabezado (<th> con bgcolor, para Outlook) */
     const TD_CSS = 'border:1px solid ' + LINE + ';padding:8px 10px;font-family:' + MF + ';font-size:14px;line-height:1.45;color:' + TXT + ';text-align:left;vertical-align:top;';
     const TH_CSS = bg => 'border:1px solid ' + bg + ';padding:8px 10px;font-family:' + MF + ';font-size:14px;line-height:1.45;font-weight:700;color:#ffffff;background-color:' + bg + ';text-align:left;vertical-align:top;';
@@ -657,12 +666,14 @@
         '<h2 style="margin:12px 0 10px;font-family:Helvetica, sans-serif;font-size:24px;line-height:32px;color:' + brand + ';">Título del artículo</h2>' +
         '<p style="margin:0 0 14px;">Texto del artículo…</p>' + button('Más información >', 'https://') + '</div>',
       columns: () => '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%"><tr>' + col + col + '</tr></table>',
+      columns3: () => '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%"><tr>' + col3 + col3 + col3 + '</tr></table>',
       divider: () => '<div style="border-top:1px solid ' + LINE + ';font-size:1px;line-height:1px;margin:10px 0 24px;">&nbsp;</div>',
       callout: () => '<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="margin:6px 0 22px;"><tr>' +
         '<td bgcolor="#f1f7fb" style="background-color:#f1f7fb;border-left:4px solid ' + SKY + ';border-radius:0 10px 10px 0;padding:16px 20px;font-family:' + MF + ';font-size:15px;line-height:1.6;color:' + INK + ';">' +
         '<strong>Título del recuadro</strong><br>Texto destacado…</td></tr></table>',
       news: () => '<div style="margin:0 0 30px;"><div class="full" style="margin:0 0 18px;">' + IMG(1100, 560, 528) + '</div>' + EYE('Categoría', SKY) + H2('Titular de la noticia') + P('Resumen de la noticia…', 15, TXT, 12) + MORE('Leer más') + '</div>',
       news2: () => TWO(small(), small()),
+      news3: () => THREE(small3(), small3(), small3()),
       stats: () => '<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="margin:6px 0 24px;"><tr><td bgcolor="' + brand + '" style="background-color:' + brand + ';border-radius:12px;padding:20px 14px;">' +
         '<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0"><tr>' +
         [['1947', 'Desde'], ['10', 'Empresas'], ['+100', 'Países']].map(([n, l]) => '<td width="33%" align="center" style="padding:10px 6px;font-family:' + MF + ';color:#ffffff;"><div style="font-size:30px;font-weight:700;line-height:1.1;color:#ffffff;">' + n + '</div><div style="font-size:13px;color:#cfe2ec;padding-top:4px;">' + l + '</div></td>').join('') +

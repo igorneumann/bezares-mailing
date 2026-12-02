@@ -428,11 +428,11 @@ if ($a === 'edit') {
               <summary title="Más bloques y campos del contacto">Más<?= $ico('M6 9l6 6 6-6') ?></summary>
               <div class="tb-menu">
                 <div class="tb-g"><b>Estructura</b>
-                  <button type="button" data-add="columns">2 columnas</button><button type="button" data-add="table">Tabla</button>
+                  <button type="button" data-add="columns">2 columnas</button><button type="button" data-add="columns3">3 columnas</button><button type="button" data-add="table">Tabla</button>
                   <button type="button" data-add="divider">Separador</button><button type="button" data-add="callout">Destacado</button>
                   <button type="button" data-add="article">Artículo</button></div>
                 <div class="tb-g"><b>Noticias</b>
-                  <button type="button" data-add="news">Noticia</button><button type="button" data-add="news2">2 noticias</button>
+                  <button type="button" data-add="news">Noticia</button><button type="button" data-add="news2">2 noticias</button><button type="button" data-add="news3">3 noticias</button>
                   <button type="button" data-add="stats">Cifras</button></div>
                 <div class="tb-g"><b>Promoción</b>
                   <button type="button" data-add="hero">Cabecera oferta</button><button type="button" data-add="products">2 productos</button>
