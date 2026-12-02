@@ -639,5 +639,5 @@ dialog.ml-pv{width:min(760px,96vw);padding:1rem 1.2rem}dialog.ml-pv .head{margin
 .tb .ai-w-btn{flex:none}
 .editor{container-type:inline-size}
 @container (max-width:720px){.tb-hist button span{display:none}.tb>button[data-add]{padding:0 9px}}
-@container (max-width:580px){.tb>button[data-add]{font-size:0;gap:0;padding:0 8px}.tb>button[data-add] .tb-i{width:18px;height:18px}}
+@container (max-width:580px){.tb>button[data-add]{font-size:0;gap:0;padding:0 8px}.tb>button[data-add] .tb-i{width:18px;height:18px}.tb-more{position:static}.tb-menu{left:6px;right:6px;width:auto;max-width:none}}
 @container (max-width:400px){.tb{flex-wrap:wrap}}
