@@ -816,30 +816,30 @@
   }
 
   /* Editor de correos: miniatura de la vista previa con el tema (arriba a la derecha) y ventana ampliada.
-     Se genera con lo que hay en el editor, sin guardar: el formulario se envía a la vista previa dentro del iframe. */
+     Se genera con lo que hay en el editor, sin guardar. */
   const pvCard = document.querySelector('[data-pv-card]'), emailForm = document.getElementById('emailform');
   if (pvCard && emailForm) {
     const thumb = pvCard.querySelector('[data-pv-thumb]'), big = document.getElementById('pvbig');
     const minBtn = pvCard.querySelector('[data-pv-min]'), edSrc = emailForm.querySelector('.source'), edCanvas = emailForm.querySelector('.canvas');
     const KEY = 'ml-thumb-min';
-    const send = target => {
+    // Se pide con fetch y se pone en el iframe con srcdoc: el iframe está aislado (sandbox, sin scripts) y no parpadea
+    const seq = {};
+    const send = frame => {
       if (edSrc && edCanvas && edSrc.hidden) edSrc.value = edCanvas.innerHTML; // en modo visual, el texto está en el lienzo
-      const action = emailForm.getAttribute('action');
-      emailForm.setAttribute('action', 'index.php?p=emails&a=livepreview');
-      emailForm.setAttribute('target', target);
-      HTMLFormElement.prototype.submit.call(emailForm);
-      emailForm.setAttribute('action', action);
-      emailForm.removeAttribute('target');
+      const n = seq[frame.name] = (seq[frame.name] || 0) + 1;
+      fetch('index.php?p=emails&a=livepreview', { method: 'POST', body: new FormData(emailForm), credentials: 'same-origin' })
+        .then(r => r.ok ? r.text() : Promise.reject(r.status))
+        .then(h => { if (seq[frame.name] === n) frame.srcdoc = h; })
+        .catch(() => { if (seq[frame.name] === n) frame.srcdoc = '<p style="font:14px sans-serif;color:#667085;padding:1rem">No se pudo generar la vista previa.</p>'; });
     };
     const minimized = () => pvCard.classList.contains('min');
     let tTimer = 0, stale = true;
-    const refresh = () => { if (minimized()) { stale = true; return; } stale = false; send(thumb.name); };
+    const refresh = () => { if (minimized()) { stale = true; return; } stale = false; send(thumb); };
     const later = () => { clearTimeout(tTimer); tTimer = setTimeout(refresh, 1200); };
     const setMin = on => {
       pvCard.classList.toggle('min', on);
-      minBtn.textContent = on ? '+' : '–';
       minBtn.title = on ? 'Mostrar la miniatura' : 'Minimizar la miniatura';
-      minBtn.setAttribute('aria-expanded', on ? 'false' : 'true');
+      minBtn.setAttribute('aria-expanded', on ? 'false' : 'true'); minBtn.setAttribute('aria-label', minBtn.title);
       try { localStorage.setItem(KEY, on ? '1' : ''); } catch (e) {}
       if (!on && stale) refresh();
     };
@@ -847,7 +847,8 @@
     const box = pvCard.querySelector('.ml-thumb-box');
     const fit = () => { if (box.clientWidth) box.style.setProperty('--s', (box.clientWidth / 640).toFixed(4)); };
     if (window.ResizeObserver) new ResizeObserver(fit).observe(box); else fit();
-    minBtn.addEventListener('click', () => setMin(!minimized()));
+    // Como las otras tarjetas plegables: se minimiza o despliega con la flecha o pulsando el título
+    pvCard.querySelector('.ml-thumb-cap').addEventListener('click', e => { if (!e.target.closest('[data-pv-open]')) setMin(!minimized()); });
     let saved = ''; try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
     setMin(saved === '1');
     // Se actualiza sola al cambiar el correo (con un pequeño retraso para no recargar a cada tecla)
@@ -855,8 +856,8 @@
     emailForm.addEventListener('change', later);
     if (edCanvas) new MutationObserver(later).observe(edCanvas, { childList: true, subtree: true, characterData: true, attributes: true });
     // Ventana grande: se genera al abrirla
-    const frame = big.querySelector('.ml-pv-frame');
-    pvCard.querySelectorAll('[data-pv-open]').forEach(b => b.addEventListener('click', () => { big.showModal(); send('mlbig'); }));
+    const frame = big.querySelector('.ml-pv-frame'), bigFrame = frame.querySelector('iframe');
+    pvCard.querySelectorAll('[data-pv-open]').forEach(b => b.addEventListener('click', () => { big.showModal(); send(bigFrame); }));
     big.querySelectorAll('[data-pv-size]').forEach(a => a.addEventListener('click', e => {
       e.preventDefault();
       big.querySelectorAll('[data-pv-size]').forEach(x => x.classList.toggle('on', x === a));

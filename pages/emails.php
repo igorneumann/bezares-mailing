@@ -391,8 +391,8 @@ if ($a === 'edit') {
         <div class="card ml-thumb" data-pv-card>
           <div class="ml-thumb-cap"><span>Vista previa con el tema</span>
             <button type="button" class="linkbtn" data-pv-open title="Ver la vista previa en grande">Ampliar ⤢</button>
-            <button type="button" class="linkbtn" data-pv-min aria-expanded="true" title="Minimizar la miniatura">–</button></div>
-          <button type="button" class="ml-thumb-box" data-pv-open title="Ver la vista previa en grande"><iframe name="mlthumb" title="Miniatura del correo" tabindex="-1" data-pv-thumb></iframe></button>
+            <button type="button" class="linkbtn" data-pv-min aria-expanded="true" aria-label="Minimizar la miniatura" title="Minimizar la miniatura"></button></div>
+          <button type="button" class="ml-thumb-box" data-pv-open title="Ver la vista previa en grande"><iframe name="mlthumb" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Miniatura del correo" tabindex="-1" data-pv-thumb></iframe></button>
         </div>
         <details class="card ml-set" open>
           <summary>Ajustes del correo</summary>
@@ -425,7 +425,7 @@ if ($a === 'edit') {
     </form>
     <dialog id="pvbig" class="wide ml-pv">
       <div class="head"><h2>Vista previa</h2><div class="actions"><span class="seg"><a href="#" class="on" data-pv-size="desk">Escritorio</a><a href="#" data-pv-size="mob">Móvil</a></span><button type="button" class="btn" data-close>Cerrar</button></div></div>
-      <div class="ml-pv-frame"><iframe name="mlbig" title="Vista previa del correo con el tema"></iframe></div>
+      <div class="ml-pv-frame"><iframe name="mlbig" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Vista previa del correo con el tema"></iframe></div>
       <p class="muted">Con los datos de un contacto de ejemplo y lo que hay ahora en el editor, sin guardar.</p>
     </dialog>
     <dialog id="picker" class="wide">
