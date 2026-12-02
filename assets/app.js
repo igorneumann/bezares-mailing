@@ -267,6 +267,12 @@
         const again = (rr, cc) => { sync(); const row = tb.rows[Math.min(rr, tb.rows.length - 1)]; select(row.cells[Math.min(cc, row.cells.length - 1)], 'table'); };
         const ta = el('textarea', { rows: 4, placeholder: 'Pegue aquí las celdas copiadas de Excel, Google Sheets o Word' });
         const fill = el('button', { type: 'button', className: 'btn small primary', textContent: 'Poner este contenido en la tabla' });
+        ta.addEventListener('paste', e => {
+          const g = clipGrid(e.clipboardData);
+          if (!g) return;
+          e.preventDefault();
+          ta.setRangeText(gridText(g), ta.selectionStart, ta.selectionEnd, 'end');
+        });
         fill.addEventListener('click', () => {
           const g = parseGrid(ta.value, true);
           if (!g.length) { ta.focus(); return; }
@@ -482,15 +488,14 @@
     window.addEventListener('scroll', () => { if (hover && !drag) showGrip(hover); }, { passive: true });
     // Pegar como texto limpio: evita arrastrar estilos de Word u Outlook
     canvas.addEventListener('paste', e => {
-      const t = e.clipboardData.getData('text/plain');
-      if (!t || e.clipboardData.types.includes('Files')) return;
-      e.preventDefault();
       // Varias celdas (Excel, Google Sheets, una tabla de Word o de una web): en una celda de una tabla, la rellenan a
-      // partir de ella; en cualquier otro sitio, se crea una tabla nueva debajo del bloque
-      const h = e.clipboardData.getData('text/html');
-      let grid = h && /<table/i.test(h) ? htmlGrid(h) : [];
-      if (!grid.length && t.includes('\t')) grid = parseGrid(t);
-      if (grid.length > 1 || (grid[0] && grid[0].length > 1)) {
+      // partir de ella; en cualquier otro sitio, se crea una tabla nueva debajo del bloque. Va antes de mirar si hay
+      // imagen: Word y Excel ponen también una imagen de la tabla en el portapapeles
+      const grid = clipGrid(e.clipboardData);
+      const t = e.clipboardData.getData('text/plain');
+      if (!grid && (!t || e.clipboardData.types.includes('Files'))) return;
+      e.preventDefault();
+      if (grid) {
         commit();
         const s = window.getSelection(), an = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement);
         const cell = an && an.closest('table.mtbl td, table.mtbl th');
@@ -567,10 +572,35 @@
       return rows.map(r => r.map(s => s.trim()));
     };
     // Una tabla copiada de Word o de una página web (texto de cada celda)
-    const htmlGrid = h => {
-      const t = new DOMParser().parseFromString(h, 'text/html').querySelector('table');
-      return t ? [...t.rows].map(r => [...r.cells].map(c => c.textContent.replace(/\s+/g, ' ').trim())).filter(r => r.length) : [];
+    // Si la tabla viene dentro de otra (Word, Outlook, muchas webs), se queda con la que tiene más columnas y celdas.
+    // Excel a veces solo da las filas (<tr>…) sin la etiqueta <table>
+    const gridSize = g => g.reduce((n, r) => n + r.length, 0);
+    const gridCols = g => Math.max(0, ...g.map(r => r.length));
+    // Texto de una celda: cada párrafo o <br> en su línea (Word pone un <p> por párrafo)
+    const htmlCellText = c => {
+      const d = document.createElement('template');
+      d.innerHTML = c.innerHTML.replace(/<\/(p|div|li|h[1-6])>|<br\s*\/?>/gi, '$&\n');
+      return d.content.textContent.split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
     };
+    const htmlGrid = h => {
+      if (!h || !/<t(able|r)[\s>]/i.test(h)) return [];
+      if (!/<table[\s>]/i.test(h)) h = '<table>' + h + '</table>';
+      let best = [], score = 0;
+      new DOMParser().parseFromString(h, 'text/html').querySelectorAll('table').forEach(t => {
+        const g = [...t.rows].map(r => [...r.cells].filter(c => !c.querySelector('table')).map(htmlCellText))
+          .filter(r => r.length && r.some(v => v !== ''));
+        const sc = (gridCols(g) > 1 ? 1e6 : 0) + gridSize(g);
+        if (sc > score) { best = g; score = sc; }
+      });
+      return best;
+    };
+    // Lo pegado como tabla: la versión HTML (Word, webs) o los tabuladores (Excel, Google Sheets), la que dé más columnas
+    const clipGrid = cd => {
+      const a = htmlGrid(cd.getData('text/html')), t = cd.getData('text/plain'), b = t && t.includes('\t') ? parseGrid(t) : [];
+      const g = gridCols(b) > gridCols(a) || (gridCols(b) === gridCols(a) && gridSize(b) > gridSize(a)) ? b : a;
+      return g.length > 1 || gridCols(g) > 1 ? g : null;
+    };
+    const gridText = g => g.map(r => r.map(v => /[\t\n"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join('\t')).join('\n');
     const tblHead = tb => !!(tb.rows[0] && tb.rows[0].cells[0] && tb.rows[0].cells[0].tagName === 'TH');
     const tblBg = tb => (tblHead(tb) && tb.rows[0].cells[0].getAttribute('bgcolor')) || brand;
     const newCell = (head, bg) => {
