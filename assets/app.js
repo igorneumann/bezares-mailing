@@ -828,7 +828,7 @@
       if (edSrc && edCanvas && edSrc.hidden) edSrc.value = edCanvas.innerHTML; // en modo visual, el texto está en el lienzo
       const n = seq[frame.name] = (seq[frame.name] || 0) + 1;
       fetch('index.php?p=emails&a=livepreview', { method: 'POST', body: new FormData(emailForm), credentials: 'same-origin' })
-        .then(r => r.ok ? r.text() : Promise.reject(r.status))
+        .then(r => r.ok && !r.redirected ? r.text() : Promise.reject(r.status)) // redirigida: sesión caducada o demo
         .then(h => { if (seq[frame.name] === n) frame.srcdoc = h; })
         .catch(() => { if (seq[frame.name] === n) frame.srcdoc = '<p style="font:14px sans-serif;color:#667085;padding:1rem">No se pudo generar la vista previa.</p>'; });
     };
