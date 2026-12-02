@@ -484,25 +484,40 @@ $state = fn($r) => $r['pending'] ? '<span class="pill pending">En cola</span>'
 // Vista: fichas lado a lado (por defecto) o la lista de siempre; se recuerda la última elegida
 $vista = in_array($_GET['vista'] ?? '', ['cuadricula', 'lista'], true) ? $_GET['vista'] : (string)($_SESSION['emails_view'] ?? 'cuadricula');
 $_SESSION['emails_view'] = $vista;
-/** «Traducir con IA» junto a «Duplicar»: idioma de destino (por defecto, el otro) y botón. */
+/** Iconos de las acciones del listado (trazo, como Tabler; heredan el color del botón). */
+function ml_icon(string $n): string
+{
+    $p = [
+        'send'  => '<path d="M10 14l11 -11"/><path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5"/>',
+        'stats' => '<path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/>',
+        'copy'  => '<path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667z"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/>',
+        'lang'  => '<path d="M4 5h7"/><path d="M9 3v2c0 4.418 -2.239 8 -5 8"/><path d="M5 9c0 2.144 2.952 3.908 6.7 4"/><path d="M12 20l4 -9l4 9"/><path d="M19.1 18h-6.2"/>',
+        'trash' => '<path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/>',
+    ];
+    return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p[$n] . '</svg>';
+}
+/** «Traducir con IA»: botón de icono que traduce al otro idioma (solo hay dos). */
 function translate_form(array $r, string $csrf): string
 {
     if (!ai_enabled()) return '';
     $to = ($r['lang'] ?? 'es') === 'en' ? 'es' : 'en';
-    return '<form method="post" action="index.php?p=emails&a=translate&id=' . (int)$r['id'] . '" class="inline ml-tr" data-translate>' . $csrf
-        . '<select name="to" aria-label="Idioma de la traducción" title="Idioma de la traducción">'
-        . '<option value="en"' . ($to === 'en' ? ' selected' : '') . '>English</option><option value="es"' . ($to === 'es' ? ' selected' : '') . '>Español</option></select>'
-        . '<button class="btn small" title="Crear un correo nuevo con este traducido por la IA al idioma elegido; el original no cambia">✨ Traducir con IA</button></form> ';
+    $tip = 'Traducir al ' . ($to === 'en' ? 'inglés' : 'español') . ' con IA: crea un correo nuevo; el original no cambia';
+    return '<form method="post" action="index.php?p=emails&a=translate&id=' . (int)$r['id'] . '" class="inline" data-translate>' . $csrf
+        . '<input type="hidden" name="to" value="' . $to . '">'
+        . '<button class="btn small ic" title="' . $tip . '" aria-label="' . $tip . '">' . ml_icon('lang') . '<span>' . strtoupper($to) . '</span></button></form>';
 }
+/** Acciones de un correo (fichas y lista): las de texto a la izquierda y las de icono a la derecha. */
 $actions = function (array $r): string {
     $id = (int)$r['id'];
     $csrf = csrf_field();
     $ask = '¿Eliminar el correo «' . addslashes($r['name']) . '»?' . ($r['sent'] ? ' Se perderán también sus estadísticas de envío.' : '');
-    return ($r['sent'] || $r['pending'] ? '' : '<a class="btn small primary" href="index.php?p=emails&a=send&id=' . $id . '">Enviar</a> ')
-        . ($r['sent'] || $r['pending'] || $r['last_send'] ? '<a class="btn small" href="index.php?p=emails&a=stats&id=' . $id . '">Estadísticas</a> ' : '')
-        . '<form method="post" action="index.php?p=emails&a=copy&id=' . $id . '" class="inline">' . $csrf . '<button class="btn small">Duplicar</button></form> '
+    // Los ya enviados (o en cola) no llevan «Enviar»: para mandarlo otra vez, «Duplicar»; sin enviar no hay estadísticas (los fallidos sí, con el motivo)
+    return ($r['sent'] || $r['pending'] ? '' : '<a class="btn small primary" href="index.php?p=emails&a=send&id=' . $id . '">' . ml_icon('send') . 'Enviar</a>')
+        . ($r['sent'] || $r['pending'] || $r['last_send'] ? '<a class="btn small" href="index.php?p=emails&a=stats&id=' . $id . '">' . ml_icon('stats') . 'Estadísticas</a>' : '')
+        . '<span class="ml-push"></span>'
+        . '<form method="post" action="index.php?p=emails&a=copy&id=' . $id . '" class="inline">' . $csrf . '<button class="btn small ic" title="Duplicar" aria-label="Duplicar">' . ml_icon('copy') . '</button></form>'
         . translate_form($r, $csrf)
-        . '<form method="post" action="index.php?p=emails&a=delete&id=' . $id . '" class="inline" onsubmit="return confirm(\'' . e($ask) . '\')">' . $csrf . '<button class="btn small danger">Eliminar</button></form>';
+        . '<form method="post" action="index.php?p=emails&a=delete&id=' . $id . '" class="inline" onsubmit="return confirm(\'' . e($ask) . '\')">' . $csrf . '<button class="btn small ic danger" title="Eliminar" aria-label="Eliminar">' . ml_icon('trash') . '</button></form>';
 };
 /** Ficha de un correo (vista Cuadrícula). */
 $tile = function (array $r) use ($themes, $pct, $state, $sentAt, $actions): string {
@@ -515,7 +530,7 @@ $tile = function (array $r) use ($themes, $pct, $state, $sentAt, $actions): stri
         . '<div><small>Abiertos</small><b>' . ($r['sent'] ? (int)$r['opened'] . ' · ' . $pct($r) : '—') . '</b></div><div><small>' . $when[0] . '</small><b>' . e(substr($when[1], 0, 10)) . '</b></div></div>'
         . '<div class="ml-acts">' . $actions($r) . '</div></article>';
 };
-$cells = function (array $r) use ($tab, $themes, $pct, $state, $sentAt): string {
+$cells = function (array $r) use ($tab, $themes, $pct, $state, $sentAt, $actions): string {
     $c = match ($tab) {
         'pend' => [e($themes[$r['theme']] ?? $r['theme']), e($r['survey'] ?? '—'),
             '<span class="nowrap">' . e(fecha($r['updated_at'])) . '</span>' . ($r['last_send'] ? ' ' . $state($r) : '')],
@@ -525,15 +540,7 @@ $cells = function (array $r) use ($tab, $themes, $pct, $state, $sentAt): string 
     };
     $id = (int)$r['id'];
     $name = '<a href="index.php?p=emails&a=edit&id=' . $id . '"><b>' . e($r['name']) . '</b></a>' . (($r['lang'] ?? '') === 'en' ? ' <span class="tag">EN</span>' : '');
-    $csrf = csrf_field();
-    $ask = '¿Eliminar el correo «' . addslashes($r['name']) . '»?' . ($r['sent'] ? ' Se perderán también sus estadísticas de envío.' : '');
-    // Los ya enviados (o en cola) no llevan «Enviar»: para mandarlo otra vez, «Duplicar»
-    $act = ($r['sent'] || $r['pending'] ? '' : '<a class="btn small primary" href="index.php?p=emails&a=send&id=' . $id . '">Enviar</a> ')
-        . ($r['sent'] || $r['pending'] || $r['last_send'] ? '<a class="btn small" href="index.php?p=emails&a=stats&id=' . $id . '">Estadísticas</a> ' : '') // sin enviar no hay estadísticas (los fallidos sí, con el motivo)
-        . '<form method="post" action="index.php?p=emails&a=copy&id=' . $id . '" class="inline">' . $csrf . '<button class="btn small">Duplicar</button></form> '
-        . translate_form($r, $csrf)
-        . '<form method="post" action="index.php?p=emails&a=delete&id=' . $id . '" class="inline" onsubmit="return confirm(\'' . e($ask) . '\')">' . $csrf . '<button class="btn small danger">Eliminar</button></form>';
-    return '<tr><td>' . $name . '</td><td>' . e($r['subject']) . '</td><td>' . implode('</td><td>', $c) . '</td><td class="nowrap">' . $act . '</td></tr>';
+    return '<tr><td>' . $name . '</td><td>' . e($r['subject']) . '</td><td>' . implode('</td><td>', $c) . '</td><td><div class="row-actions">' . $actions($r) . '</div></td></tr>';
 };
 $months = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 $empty = [

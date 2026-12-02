@@ -481,8 +481,11 @@ body.public{padding:.6rem}
 .co-tile-kpi{padding-top:8px;gap:4px}.co-tile-kpi small{font-size:11px}.co-tile-kpi b{font-size:13.5px}
 .ml-ic{width:34px;height:34px;font-size:16px;border-radius:9px}
 .ml-tile .ml-acts{padding-top:8px}.ml-tile .ml-acts .btn{padding:3px 9px;font-size:12px;min-height:0}
-/* «Traducir con IA» junto a «Duplicar»: idioma y botón pegados */
-form.ml-tr{display:inline-flex;align-items:stretch;gap:0;vertical-align:middle}form.ml-tr select{width:auto;min-height:0;padding:2px 4px;font-size:12px;border-radius:6px 0 0 6px;margin:0}form.ml-tr .btn{border-radius:0 6px 6px 0;margin-left:-1px}
+/* Acciones de cada correo: texto a la izquierda (Enviar, Estadísticas) e iconos a la derecha (Duplicar, Traducir, Eliminar) */
+.ml-acts,.row-actions{align-items:center}.ml-push{flex:1 1 auto;min-width:8px}
+.btn .ico{width:14px;height:14px;vertical-align:-2px;margin-right:5px;flex:none}
+.btn.ic{display:inline-flex!important;align-items:center;gap:3px;color:var(--muted);padding:3px 5px!important}.btn.ic .ico{width:15px;height:15px;margin:0}
+.btn.ic span{font-size:10.5px;font-weight:700;letter-spacing:.02em}.btn.ic:hover{color:var(--brand)}.btn.ic.danger:hover{color:var(--bad);border-color:var(--bad)}
 @media (max-width:640px){.co-grid{grid-template-columns:minmax(0,1fr);gap:8px}.co-tile{padding:10px 12px;gap:6px}.pt-img{aspect-ratio:2.6/1}.pt-tile{padding:0}.pt-tile>div:nth-child(2){padding-top:8px}}
 /* Vistas de tabla (listados): filas bajas y acciones en fila */
 table.tbl-compact td{padding-top:6px;padding-bottom:6px;vertical-align:middle}
