@@ -4,7 +4,8 @@
    - Abiertos: se cargó el píxel de apertura o se hizo clic (muchos programas bloquean las imágenes).
    - Clics: se pulsó algún enlace del correo (los enlaces pasan por c.php desde la versión 2.18).
    - Conversiones: hizo clic en algún enlace o respondió la encuesta del correo.
-   - Bajas: se dio de baja desde el enlace de ese correo. */
+   - Bajas: se dio de baja desde el enlace de ese correo.
+   Las cifras de fallidos, abiertos, clics y bajas llevan a la lista de direcciones (?list=…), que se puede exportar. */
 
 $periods = ['lastmonth' => 'Mes pasado', 'thismonth' => 'Este mes', '7' => 'Últimos 7 días', '30' => 'Últimos 30 días', '90' => 'Últimos 90 días',
     '365' => 'Últimos 12 meses', 'ytd' => 'Este año', 'all' => 'Todo', 'custom' => 'Personalizado'];
@@ -73,6 +74,78 @@ $AGG = "COUNT(*) AS tried,
 $FROM = "FROM queue q JOIN sends s ON s.id = q.send_id WHERE q.status IN ('sent','failed') AND $D BETWEEN ? AND ?";
 $P = [$fromTs, $toTs];
 if ($tag !== '') { $FROM .= ' AND s.tag = ?'; $P[] = $tag === '_' ? '' : $tag; }
+
+/* ---------- Lista de direcciones de una cifra (fallidos, abiertos, clics, bajas) ---------- */
+$LISTS = [
+    'failed' => ['Fallidos', "q.status = 'failed'"],
+    'opened' => ['Abiertos', "q.status = 'sent' AND (q.opened_at IS NOT NULL OR q.clicked_at IS NOT NULL)"],
+    'clicked' => ['Hicieron clic', "q.status = 'sent' AND q.clicked_at IS NOT NULL"],
+    'unsubs' => ['Bajas desde el correo', 'q.unsub_at IS NOT NULL'],
+];
+// Enlace a la lista con los mismos filtros (periodo y etiqueta); $t cambia la etiqueta (filas de «Por etiqueta»)
+$listUrl = fn(string $k, ?string $t = null) => 'index.php?' . e(http_build_query(array_filter(['p' => 'stats', 'list' => $k, 'period' => $period,
+    'from' => $period === 'custom' ? $from : null, 'to' => $period === 'custom' ? $to : null, 'tag' => $t ?? $tag], fn($x) => $x !== '' && $x !== null)));
+$list = (string)($_GET['list'] ?? '');
+if (isset($LISTS[$list])) {
+    [$title, $cond] = $LISTS[$list];
+    $rows = all("SELECT q.contact_id, c.email, c.nombre, c.apellidos, c.empresa, c.status AS cstatus, e.name AS ename, s.tag AS stag,
+        $D AS at, q.opened_at, q.clicked_at, q.clicks, q.unsub_at, q.error " . str_replace('JOIN sends s ON s.id = q.send_id', 'JOIN sends s ON s.id = q.send_id LEFT JOIN contacts c ON c.id = q.contact_id LEFT JOIN emails e ON e.id = q.email_id', $FROM)
+        . " AND $cond ORDER BY $D DESC, q.id DESC LIMIT 5001", $P);
+    $more = count($rows) > 5000;
+    $rows = array_slice($rows, 0, 5000);
+    $people = count(array_unique(array_column($rows, 'contact_id')));
+    $CST = ['subscribed' => 'Suscrito', 'unsubscribed' => 'Baja', 'bounced' => 'Rebotado', 'pending' => 'Pendiente'];
+    $when = fn(array $r) => $list === 'opened' ? ($r['opened_at'] ?: $r['clicked_at']) : ($list === 'clicked' ? $r['clicked_at'] : ($list === 'unsubs' ? $r['unsub_at'] : $r['at']));
+    $detail = fn(array $r) => $list === 'failed' ? (string)$r['error'] : ($list === 'clicked' ? (int)$r['clicks'] . ' clic' . ((int)$r['clicks'] === 1 ? '' : 's') : '');
+    $head = ['failed' => 'Error', 'clicked' => 'Clics', 'opened' => '', 'unsubs' => ''][$list];
+    if (($_GET['export'] ?? '') !== '') {
+        $out = [array_values(array_filter(['Correo', 'Nombre', 'Empresa', 'Estado del contacto', 'Correo enviado', 'Etiqueta', 'Enviado', $list === 'failed' ? '' : 'Fecha', $head]))];
+        foreach ($rows as $r) {
+            $line = [(string)$r['email'], trim($r['nombre'] . ' ' . $r['apellidos']), (string)$r['empresa'], $CST[$r['cstatus']] ?? (string)$r['cstatus'],
+                (string)$r['ename'], (string)$r['stag'], fecha($r['at'])];
+            if ($list !== 'failed') $line[] = fecha($when($r));
+            if ($head !== '') $line[] = $list === 'clicked' ? (int)$r['clicks'] : $detail($r);
+            $out[] = $line;
+        }
+        download_table($out, mb_strtolower(str_replace(' ', '-', $title)) . '-' . $from . '-a-' . $to, $_GET['export'] === 'xlsx' ? 'xlsx' : 'csv');
+    }
+    $back = 'index.php?' . e(http_build_query(array_filter(['p' => 'stats', 'period' => $period, 'from' => $period === 'custom' ? $from : null,
+        'to' => $period === 'custom' ? $to : null, 'tag' => $tag], fn($x) => $x !== '' && $x !== null)));
+    layout_start($title . ' · Estadísticas', 'stats'); ?>
+    <div class="head">
+      <h1><?= e($title) ?> <small><?= date('d/m/Y', strtotime($from)) ?> – <?= date('d/m/Y', strtotime($to)) ?><?= $tag !== '' ? ' · ' . e($tag === '_' ? 'Todos los suscritos (sin etiqueta)' : $tag) : '' ?></small></h1>
+      <div class="actions">
+        <a class="btn" href="<?= $back ?>">Volver a estadísticas</a>
+        <a class="btn" href="<?= $listUrl($list) ?>&amp;export=csv">Exportar CSV</a>
+        <a class="btn" href="<?= $listUrl($list) ?>&amp;export=xlsx">Exportar Excel</a>
+      </div>
+    </div>
+    <nav class="listtabs"><?php foreach ($LISTS as $k => [$l]): ?><a href="<?= $listUrl($k) ?>" class="<?= $k === $list ? 'on' : '' ?>"><?= e($l) ?></a><?php endforeach ?></nav>
+    <p class="muted"><?= number_format(count($rows), 0, ',', '.') ?> envío(s) a <?= number_format($people, 0, ',', '.') ?> dirección(es) distinta(s)<?= $more ? ' · se muestran los 5.000 más recientes (la exportación también)' : '' ?>.
+      <?= $list === 'failed' ? 'Incluye los rechazados al enviar y los que rebotaron después (avisos de «no entregado» del buzón de rebotes).' : '' ?>
+      <?= $list === 'opened' ? 'No incluye las aperturas automáticas de robots (Apple Mail, antivirus).' : '' ?></p>
+    <div class="card table">
+      <table class="stattable">
+        <thead><tr><th>Correo</th><th>Nombre</th><th>Empresa</th><th>Estado</th><th>Correo enviado</th><th><?= $list === 'failed' ? 'Enviado' : 'Fecha' ?></th><?= $head !== '' ? '<th>' . $head . '</th>' : '' ?></tr></thead>
+        <tbody>
+        <?php if (!$rows): ?><tr><td colspan="7" class="empty">No hay ninguno en este periodo.</td></tr><?php endif ?>
+        <?php foreach ($rows as $r): ?>
+          <tr>
+            <td><?php if ($r['email'] !== null): ?><a href="index.php?p=contacts&amp;a=edit&amp;id=<?= (int)$r['contact_id'] ?>"><?= e($r['email']) ?></a><?php else: ?><span class="muted">(contacto eliminado)</span><?php endif ?></td>
+            <td><?= e(trim($r['nombre'] . ' ' . $r['apellidos'])) ?></td>
+            <td><?= e($r['empresa']) ?></td>
+            <td><?php if ($r['cstatus'] !== null): ?><span class="pill <?= e($r['cstatus']) ?>"><?= e($CST[$r['cstatus']] ?? $r['cstatus']) ?></span><?php endif ?></td>
+            <td><?= e($r['ename'] ?? '') ?><?= $r['stag'] !== '' ? ' <span class="tag">' . e($r['stag']) . '</span>' : '' ?></td>
+            <td class="num"><?= fecha($when($r)) ?></td>
+            <?php if ($head !== ''): ?><td class="<?= $list === 'failed' ? 'muted' : 'num' ?>"><?= e($detail($r)) ?></td><?php endif ?>
+          </tr>
+        <?php endforeach ?>
+        </tbody>
+      </table>
+    </div>
+    <?php layout_end();
+    return;
+}
 
 $zero = ['tried' => 0, 'sent' => 0, 'failed' => 0, 'opened' => 0, 'clicked' => 0, 'clicks' => 0, 'responded' => 0, 'converted' => 0, 'unsubs' => 0, 'people' => 0];
 $norm = fn(?array $r) => array_map('intval', array_intersect_key(($r ?? []) + $zero, $zero));
@@ -192,9 +265,11 @@ $delta = function (float $now, float $before, bool $upGood = true, bool $points 
     $arrow = $cls === 'eq' ? '' : ($d > 0 ? '▲ ' : '▼ ');
     return '<span class="delta ' . $cls . '">' . $arrow . $txt . '</span>';
 };
-$kpi = function (string $label, int $value, string $sub = '', ?float $ratio = null, string $cls = '', string $dl = '', ?int $before = null, string $spark = '') use ($buckets, $chart) {
+$kpi = function (string $label, int $value, string $sub = '', ?float $ratio = null, string $cls = '', string $dl = '', ?int $before = null, string $spark = '', string $href = '') use ($buckets, $chart) {
     $sp = $spark !== '' ? array_column($buckets, $spark) : [];
-    ?><div class="card kpi stat <?= $cls ?>"><span><?= e($label) ?></span><b><?= number_format($value, 0, ',', '.') ?></b>
+    $num = number_format($value, 0, ',', '.');
+    ?><div class="card kpi stat <?= $cls ?>"><span><?= e($label) ?></span><b><?= $href !== '' && $value ? '<a href="' . $href . '" title="Ver las direcciones">' . $num . '</a>' : $num ?></b>
+      <?php if ($href !== '' && $value): ?><a class="kpilink" href="<?= $href ?>">Ver direcciones →</a><?php endif ?>
       <?php if ($sub !== ''): ?><em><?= $sub ?></em><?php endif ?>
       <?php if ($dl !== ''): ?><div class="cmpline"><?= $dl ?> <small>antes <?= number_format((int)$before, 0, ',', '.') ?></small></div><?php endif ?>
       <?php if ($ratio !== null): ?><div class="bar"><div class="fill" style="width:<?= min(100, max(0, $ratio * 100)) ?>%"></div></div><?php endif ?>
@@ -232,13 +307,13 @@ layout_start('Estadísticas', 'stats'); ?>
 <div class="kpis statkpis">
   <?php $c = $ctot; $rd = fn($k, $of = 'sent', $good = true) => $delta($rate($tot[$k], $tot[$of]), $rate($c[$k], $c[$of]), $good, true); ?>
   <?php $kpi('Enviados', $tot['sent'], number_format($tot['people'], 0, ',', '.') . ' contacto(s) distintos' . ($pending ? ' · ' . $pending . ' en cola ahora' : ''), null, '', $delta($tot['sent'], $c['sent']), $c['sent'], 'sent') ?>
-  <?php $kpi('Fallidos', $tot['failed'], $pct($tot['failed'], $tot['tried']) . ' de los intentos', $rate($tot['failed'], $tot['tried']), 'bad', $delta($tot['failed'], $c['failed'], false) . ' ' . $rd('failed', 'tried', false), $c['failed'], 'failed') ?>
-  <?php $kpi('Abiertos', $tot['opened'], $pct($tot['opened'], $tot['sent']) . ' de apertura', $rate($tot['opened'], $tot['sent']), 'ok', $delta($tot['opened'], $c['opened']) . ' ' . $rd('opened'), $c['opened'], 'opened') ?>
-  <?php $kpi('Hicieron clic', $tot['clicked'], $pct($tot['clicked'], $tot['sent']) . ' de clic · ' . number_format($tot['clicks'], 0, ',', '.') . ' clics', $rate($tot['clicked'], $tot['sent']), '', $delta($tot['clicked'], $c['clicked']) . ' ' . $rd('clicked'), $c['clicked'], 'clicked') ?>
+  <?php $kpi('Fallidos', $tot['failed'], $pct($tot['failed'], $tot['tried']) . ' de los intentos', $rate($tot['failed'], $tot['tried']), 'bad', $delta($tot['failed'], $c['failed'], false) . ' ' . $rd('failed', 'tried', false), $c['failed'], 'failed', $listUrl('failed')) ?>
+  <?php $kpi('Abiertos', $tot['opened'], $pct($tot['opened'], $tot['sent']) . ' de apertura', $rate($tot['opened'], $tot['sent']), 'ok', $delta($tot['opened'], $c['opened']) . ' ' . $rd('opened'), $c['opened'], 'opened', $listUrl('opened')) ?>
+  <?php $kpi('Hicieron clic', $tot['clicked'], $pct($tot['clicked'], $tot['sent']) . ' de clic · ' . number_format($tot['clicks'], 0, ',', '.') . ' clics', $rate($tot['clicked'], $tot['sent']), '', $delta($tot['clicked'], $c['clicked']) . ' ' . $rd('clicked'), $c['clicked'], 'clicked', $listUrl('clicked')) ?>
   <?php $kpi('Respondieron la encuesta', $tot['responded'], $pct($tot['responded'], $tot['sent']) . ' de los enviados', $rate($tot['responded'], $tot['sent']), '', $delta($tot['responded'], $c['responded']) . ' ' . $rd('responded'), $c['responded'], 'responded') ?>
   <?php $kpi('Conversiones', $tot['converted'], $pct($tot['converted'], $tot['sent']) . ' · clic o respuesta', $rate($tot['converted'], $tot['sent']), 'conv', $delta($tot['converted'], $c['converted']) . ' ' . $rd('converted'), $c['converted'], 'converted') ?>
   <?php $kpi('Clic sobre abiertos', $tot['clicked'], $pct($tot['clicked'], $tot['opened']) . ' de los que abrieron', $rate($tot['clicked'], $tot['opened']), '', $rd('clicked', 'opened'), $c['clicked']) ?>
-  <?php $kpi('Bajas desde el correo', $tot['unsubs'], $pct($tot['unsubs'], $tot['sent']) . ' de los enviados', null, 'warnk', $delta($tot['unsubs'], $c['unsubs'], false), $c['unsubs'], 'unsubs') ?>
+  <?php $kpi('Bajas desde el correo', $tot['unsubs'], $pct($tot['unsubs'], $tot['sent']) . ' de los enviados', null, 'warnk', $delta($tot['unsubs'], $c['unsubs'], false), $c['unsubs'], 'unsubs', $listUrl('unsubs')) ?>
 </div>
 
 <?php if ($cmp): $rows = [
@@ -288,14 +363,14 @@ layout_start('Estadísticas', 'stats'); ?>
     <?php foreach ($byTag as $g => $n): $g = (string)$g; ?>
       <tr data-href="<?= $q(['tag' => $g === '' ? '_' : $g]) ?>">
         <td><a href="<?= $q(['tag' => $g === '' ? '_' : $g]) ?>"><?= $g === '' ? '<span class="muted">' . e($tagName('')) . '</span>' : '<span class="tag big">' . e($g) . '</span>' ?></a></td>
-        <?php $cn = $cbyTag[$g] ?? $zero; ?>
+        <?php $cn = $cbyTag[$g] ?? $zero; $gt = $g === '' ? '_' : $g; $ln = fn(string $k, int $v) => $v ? '<a href="' . $listUrl($k, $gt) . '" title="Ver las direcciones">' . $v . '</a>' : '<span class="muted">0</span>'; ?>
         <td class="num"><?= $n['sent'] ?><?= $cmp ? '<br>' . $delta($n['sent'], $cn['sent']) : '' ?></td>
-        <td class="num"><?= $n['failed'] ?: '<span class="muted">0</span>' ?> <small><?= $n['failed'] ? $pct($n['failed'], $n['tried']) : '' ?></small></td>
-        <td class="num"><?= $n['opened'] ?> <small><?= $pct($n['opened'], $n['sent']) ?></small><?= $cmp ? '<br>' . $delta($rate($n['opened'], $n['sent']), $rate($cn['opened'], $cn['sent']), true, true) : '' ?></td>
-        <td class="num"><?= $n['clicked'] ?> <small><?= $pct($n['clicked'], $n['sent']) ?></small><?= $cmp ? '<br>' . $delta($rate($n['clicked'], $n['sent']), $rate($cn['clicked'], $cn['sent']), true, true) : '' ?></td>
+        <td class="num"><?= $ln('failed', $n['failed']) ?> <small><?= $n['failed'] ? $pct($n['failed'], $n['tried']) : '' ?></small></td>
+        <td class="num"><?= $ln('opened', $n['opened']) ?> <small><?= $pct($n['opened'], $n['sent']) ?></small><?= $cmp ? '<br>' . $delta($rate($n['opened'], $n['sent']), $rate($cn['opened'], $cn['sent']), true, true) : '' ?></td>
+        <td class="num"><?= $ln('clicked', $n['clicked']) ?> <small><?= $pct($n['clicked'], $n['sent']) ?></small><?= $cmp ? '<br>' . $delta($rate($n['clicked'], $n['sent']), $rate($cn['clicked'], $cn['sent']), true, true) : '' ?></td>
         <td class="num"><?= $n['responded'] ?> <small><?= $pct($n['responded'], $n['sent']) ?></small></td>
         <td class="num"><b><?= $n['converted'] ?></b> <small><?= $pct($n['converted'], $n['sent']) ?></small><?= $cmp ? '<br>' . $delta($rate($n['converted'], $n['sent']), $rate($cn['converted'], $cn['sent']), true, true) : '' ?></td>
-        <td class="num"><?= $n['unsubs'] ?: '<span class="muted">0</span>' ?></td>
+        <td class="num"><?= $ln('unsubs', $n['unsubs']) ?></td>
       </tr>
     <?php endforeach ?>
     </tbody>
