@@ -117,6 +117,12 @@ function build_message(array $m): array
     if (!empty($m['unsub_url'])) {
         $h['List-Unsubscribe'] = '<' . $m['unsub_url'] . '>';
         $h['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
+        // Envío masivo: que no contesten las respuestas automáticas («fuera de la oficina», vacaciones). Esas respuestas no
+        // usan Reply-To, van al remitente del envío. X-Auto-Response-Suppress lo respeta Outlook/Exchange; Precedence y
+        // Auto-Submitted (RFC 3834), la mayoría de los demás. Los avisos de no entregado siguen llegando al remitente.
+        $h['X-Auto-Response-Suppress'] = 'OOF, AutoReply';
+        $h['Precedence'] = 'bulk';
+        $h['Auto-Submitted'] = 'auto-generated';
     }
     $alt = "--$b\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
         . chunk_split(base64_encode($m['text'])) . "--$b\r\nContent-Type: text/html; charset=UTF-8\r\n"
