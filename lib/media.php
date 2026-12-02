@@ -419,7 +419,7 @@ function media_usage(string $name): array
 function migrate(): void
 {
     $v = (int)setting('schema', '1');
-    if ($v >= 13) return;
+    if ($v >= 14) return;
     $try = function (string $sql) { try { db()->exec($sql); } catch (Throwable $e) { /* ya existe */ } };
     if ($v < 2) $try('ALTER TABLE emails ADD COLUMN attachments TEXT');
     // v3: tabla de campañas NPS automáticas (CREATE TABLE IF NOT EXISTS del esquema completo)
@@ -479,6 +479,9 @@ function migrate(): void
     foreach (['CREATE INDEX ix_gdpr_consents_contact ON gdpr_consents (contact_id)', 'CREATE INDEX ix_gdpr_consents_email ON gdpr_consents (email)',
         'CREATE INDEX ix_gdpr_requests_token ON gdpr_requests (token_hash)'] as $sql) $try($sql);
     set_setting('schema', '13');
+    // v14: el listado (etiqueta) al que va cada correo se elige en el editor, en «Ajustes del correo», y se guarda con él
+    $try("ALTER TABLE emails ADD COLUMN tag VARCHAR(190) NOT NULL DEFAULT ''");
+    set_setting('schema', '14');
     if ($v < 4 && function_exists('nps_bilingual_setup')) { try { nps_bilingual_setup(); } catch (Throwable $e) {} }
     try { nps_notify_setup(); } catch (Throwable $e) {}
 }

@@ -82,9 +82,9 @@ if ($a === 'newsletter' && $isPost) {
             'subject' => (string)($_POST['subject'] ?? ''), 'button' => trim((string)($_POST['button'] ?? '')),
             'header_image' => (string)($_POST['header_image'] ?? ''), 'style' => $style, 'copy_images' => !empty($_POST['copy_images']), 'lang' => lang_of($_POST['lang'] ?? 'en'),
         ]);
-        $tag = trim((string)($_POST['tag'] ?? ''));
-        $_SESSION['presel'][$id] = $tag;
-        flash("Newsletter generada con $n entrada(s). Revísela y pulse «Guardar y enviar…»: el listado " . ($tag !== '' ? "«{$tag}»" : 'de todos los suscritos') . ' quedará ya seleccionado.');
+        $tag = mb_strtolower(trim((string)($_POST['tag'] ?? '')));
+        q('UPDATE emails SET tag = ? WHERE id = ?', [$tag, $id]);
+        flash("Newsletter generada con $n entrada(s). Revísela y pulse «Guardar y enviar…»: el listado " . ($tag !== '' ? "«{$tag}»" : 'de todos los suscritos') . ' ya está elegido en «Ajustes del correo».');
         foreach ($warn as $w) flash($w, 'err');
         redirect('index.php?p=emails&a=edit&id=' . $id);
     } catch (Throwable $e) {

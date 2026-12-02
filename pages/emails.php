@@ -93,7 +93,7 @@ if ($a === 'save' && $isPost) {
     if ($email) q('UPDATE emails SET name=?, subject=?, preheader=?, theme=?, header_image=?, body=?, survey_id=?, updated_at=? WHERE id=?', [...$d, $id]);
     else $id = insert('INSERT INTO emails (name, subject, preheader, theme, header_image, body, survey_id, updated_at, created_at) VALUES (?,?,?,?,?,?,?,?,?)', [...$d, now()]);
     $att = email_attachments(['attachments' => json_encode(array_map('strval', (array)($_POST['attachments'] ?? [])))]);
-    q('UPDATE emails SET attachments = ?, lang = ? WHERE id = ?', [$att ? json_encode($att) : null, lang_of($_POST['lang'] ?? 'es'), $id]);
+    q('UPDATE emails SET attachments = ?, lang = ?, tag = ? WHERE id = ?', [$att ? json_encode($att) : null, lang_of($_POST['lang'] ?? 'es'), mb_strtolower(trim((string)($_POST['tag'] ?? ''))), $id]);
     flash('Correo guardado.');
     redirect('index.php?p=emails&a=' . (($_POST['next'] ?? '') === 'send' ? 'send' : 'edit') . '&id=' . $id);
 }
@@ -107,7 +107,7 @@ if ($a === 'delete' && $isPost && $email) {
 if ($a === 'copy' && $isPost && $email) {
     $new = insert('INSERT INTO emails (name, subject, preheader, theme, header_image, body, survey_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
         [$email['name'] . ' (copia)', $email['subject'], $email['preheader'], $email['theme'], $email['header_image'], $email['body'], $email['survey_id'], now(), now()]);
-    q('UPDATE emails SET attachments = ?, lang = ? WHERE id = ?', [$email['attachments'] ?? null, lang_of($email['lang'] ?? 'es'), $new]);
+    q('UPDATE emails SET attachments = ?, lang = ?, tag = ? WHERE id = ?', [$email['attachments'] ?? null, lang_of($email['lang'] ?? 'es'), (string)($email['tag'] ?? ''), $new]);
     redirect('index.php?p=emails&a=edit&id=' . $new);
 }
 
@@ -127,7 +127,7 @@ if ($a === 'translate' && $isPost && $email) {
     $name = preg_replace('/\s*\((ES|EN)\)$/', '', $email['name']) . ' (' . strtoupper($to) . ')';
     $new = insert('INSERT INTO emails (name, subject, preheader, theme, header_image, body, survey_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
         [$name, $t['subject'], $t['preheader'], $email['theme'], $email['header_image'], $t['body'], $email['survey_id'], now(), now()]);
-    q('UPDATE emails SET attachments = ?, lang = ? WHERE id = ?', [$email['attachments'] ?? null, $to, $new]);
+    q('UPDATE emails SET attachments = ?, lang = ?, tag = ? WHERE id = ?', [$email['attachments'] ?? null, $to, (string)($email['tag'] ?? ''), $new]);
     flash('Correo traducido con IA a ' . ($to === 'en' ? 'inglés' : 'español') . '. Revíselo antes de enviarlo.');
     redirect('index.php?p=emails&a=edit&id=' . $new);
 }
@@ -161,7 +161,7 @@ if ($a === 'test' && $isPost && $email) {
 
 /* ---------- Poner en cola ---------- */
 if ($a === 'queue' && $isPost && $email) {
-    $o = ['tag' => trim($_POST['tag'] ?? ''), 'skip_sent' => !empty($_POST['skip_sent']), 'skip_answered' => !empty($_POST['skip_answered'])];
+    $o = ['tag' => (string)($email['tag'] ?? ''), 'skip_sent' => !empty($_POST['skip_sent']), 'skip_answered' => !empty($_POST['skip_answered'])];
     [$w, $p] = audience_sql($email, $o);
     $ids = array_column(all("SELECT c.id FROM contacts c WHERE $w ORDER BY c.id", $p), 'id');
     if (!$ids) { flash('No hay destinatarios para ese envío.', 'err'); redirect('index.php?p=emails&a=send&id=' . $id); }
@@ -325,18 +325,50 @@ if ($a === 'send' && $email) {
           <label>Enviar a (uno o varios correos separados por comas)<input type="text" name="to" value="<?= e(($_SESSION['test_to'] ?? '') ?: $me) ?>" placeholder="uno@empresa.com, otro@empresa.com" required></label>
           <button class="btn">Enviar prueba</button>
         </form>
-        <form method="post" action="index.php?p=emails&a=queue&id=<?= $id ?>" class="card form" onsubmit="return confirm('¿Enviar este correo a los destinatarios seleccionados?')">
+        <?php
+          // El listado se elige en el editor («Ajustes del correo») y aquí solo se muestra. Destinatarios según las casillas, para el aviso.
+          $tag = (string)($email['tag'] ?? '');
+          $listName = $tag === '' ? 'Todos los suscritos' : $tag;
+          $counts = [];
+          foreach (['0', '1'] as $ss) foreach ($email['survey_id'] ? ['0', '1'] : ['0'] as $sa) {
+              [$w, $p] = audience_sql($email, ['tag' => $tag, 'skip_sent' => $ss === '1', 'skip_answered' => $sa === '1']);
+              $counts[$ss . $sa] = (int)val("SELECT COUNT(*) FROM contacts c WHERE $w", $p);
+          } ?>
+        <form method="post" action="index.php?p=emails&a=queue&id=<?= $id ?>" class="card form" id="sendform" data-counts="<?= e(json_encode($counts)) ?>" data-list="<?= e($listName) ?>">
           <?= csrf_field() ?><h2>2. Enviar a los contactos</h2>
-          <label>Destinatarios
-            <select name="tag"><option value="">Todos los suscritos (<?= $all ?>)</option>
-              <?php $pre = (string)($_SESSION['presel'][$id] ?? ''); foreach ($tags as $t => $n): ?><option value="<?= e($t) ?>" <?= $pre === (string)$t ? 'selected' : '' ?>>Etiqueta: <?= e($t) ?> (<?= $n ?>)</option><?php endforeach ?>
-            </select></label>
+          <p>Listado: <b><?= $tag === '' ? 'Todos los suscritos' : 'Etiqueta «' . e($tag) . '»' ?></b> <span class="muted">(<?= $tag === '' ? $all : (int)($tags[$tag] ?? 0) ?> contactos)</span>
+            · <a href="index.php?p=emails&a=edit&id=<?= $id ?>">Cambiar en «Ajustes del correo»</a></p>
+          <?php if ($tag !== '' && !isset($tags[$tag])): ?><div class="flash err">Ningún contacto tiene la etiqueta «<?= e($tag) ?>». Elija otro listado en «Ajustes del correo».</div><?php endif ?>
           <label class="check"><input type="checkbox" name="skip_sent" checked> No reenviar a quien ya recibió este correo</label>
           <?php if ($email['survey_id']): ?><label class="check"><input type="checkbox" name="skip_answered" checked> Excluir a quien ya respondió la encuesta</label><?php endif ?>
           <?php if ($att = email_attachments($email)): ?><p class="muted">Adjuntos: <b><?= e(implode(', ', $att)) ?></b> (<?= media_size(array_sum(array_map(fn($n) => filesize(media_dir() . '/' . $n), $att))) ?>).</p><?php endif ?>
           <p class="muted">Los contactos dados de baja nunca reciben correos. Al enviar a una etiqueta, se excluye a quien se dio de baja de ella y el enlace de baja del correo da de baja <b>solo de esa etiqueta</b>; al enviar a «Todos los suscritos», el enlace da de baja de todo.<?php $nOff = (int)val("SELECT COUNT(*) FROM contacts WHERE status = 'subscribed' AND unsub_tags <> ''"); if ($nOff): ?> <?= $nOff ?> contacto(s) se han dado de baja de algún listado: sí recibirán un envío a «Todos los suscritos».<?php endif ?></p>
           <button class="btn primary" <?= $ready ? '' : 'disabled' ?>>Enviar ahora</button>
         </form>
+        <dialog id="sendconfirm">
+          <h2>¿Enviar el correo?</h2>
+          <p class="big" data-msg></p>
+          <p class="muted" data-note>Al confirmar, el envío empieza enseguida.</p>
+          <div class="actions"><button type="button" class="btn primary" data-ok>Confirmar y enviar</button> <button type="button" class="btn" data-close>Cancelar</button></div>
+        </dialog>
+        <script>
+        (() => {
+          const f = document.getElementById('sendform'), d = document.getElementById('sendconfirm');
+          const counts = JSON.parse(f.dataset.counts), list = f.dataset.list;
+          const msg = d.querySelector('[data-msg]'), okb = d.querySelector('[data-ok]');
+          let ok = false;
+          f.addEventListener('submit', ev => {
+            if (ok) return;
+            ev.preventDefault();
+            const k = (f.skip_sent && f.skip_sent.checked ? '1' : '0') + (f.skip_answered && f.skip_answered.checked ? '1' : '0');
+            const n = counts[k] ?? 0;
+            msg.textContent = n ? 'Se enviará a ' + n + (n === 1 ? ' contacto' : ' contactos') + ' del listado «' + list + '».' : 'No hay ningún contacto a quien enviar en el listado «' + list + '».';
+            okb.hidden = !n; d.querySelector('[data-note]').hidden = !n;
+            d.showModal();
+          });
+          okb.addEventListener('click', () => { ok = true; d.close(); f.submit(); });
+        })();
+        </script>
         <?php if ($history): ?>
         <h2>Envíos realizados</h2>
         <div class="card table"><table><thead><tr><th>Fecha</th><th>Destinatarios</th><th>Enviados</th><th>Abiertos</th><th>Fallidos</th><th></th></tr></thead><tbody>
@@ -416,6 +448,11 @@ if ($a === 'edit') {
             <label>Tema (diseño)<select name="theme"><?php foreach ($themes as $k => $l): ?><option value="<?= e($k) ?>" <?= $m['theme'] === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach ?></select></label>
             <label>Idioma del correo<select name="lang"><option value="es">Español</option><option value="en" <?= ($m['lang'] ?? 'es') === 'en' ? 'selected' : '' ?>>English</option></select></label>
           </div>
+          <?php $mtag = (string)($m['tag'] ?? ''); $tags = all_tags(); ?>
+          <label>Listado (a quién se envía)<select name="tag"><option value="">Todos los suscritos (<?= (int)val("SELECT COUNT(*) FROM contacts WHERE status = 'subscribed'") ?>)</option>
+            <?php if ($mtag !== '' && !isset($tags[$mtag])): ?><option value="<?= e($mtag) ?>" selected>Etiqueta: <?= e($mtag) ?> (0, ya no existe)</option><?php endif ?>
+            <?php foreach ($tags as $t => $n): ?><option value="<?= e($t) ?>" <?= $mtag === (string)$t ? 'selected' : '' ?>>Etiqueta: <?= e($t) ?> (<?= $n ?>)</option><?php endforeach ?>
+          </select></label>
         </details>
         <?php $extra = (string)$m['header_image'] !== '' || (int)$m['survey_id'] || email_attachments($m); ?>
         <details class="card ml-set"<?= $extra ? ' open' : '' ?>>
