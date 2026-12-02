@@ -419,7 +419,7 @@ function media_usage(string $name): array
 function migrate(): void
 {
     $v = (int)setting('schema', '1');
-    if ($v >= 15) return;
+    if ($v >= 16) return;
     $try = function (string $sql) { try { db()->exec($sql); } catch (Throwable $e) { /* ya existe */ } };
     if ($v < 2) $try('ALTER TABLE emails ADD COLUMN attachments TEXT');
     // v3: tabla de campañas NPS automáticas (CREATE TABLE IF NOT EXISTS del esquema completo)
@@ -482,15 +482,17 @@ function migrate(): void
     // v14: el listado (etiqueta) al que va cada correo se elige en el editor, en «Ajustes del correo», y se guarda con él
     $try("ALTER TABLE emails ADD COLUMN tag VARCHAR(190) NOT NULL DEFAULT ''");
     set_setting('schema', '14');
-    // v15: clics y aperturas de robots. Cada clic guarda el navegador, la IP abreviada y si lo hizo una persona (bot = 0);
-    // las visitas al píxel, igual en la tabla opens (la crea el CREATE TABLE de arriba). Las aperturas anteriores pasan a
-    // opens (salvo las que puso un clic) y todo se vuelve a clasificar con su hora (enlace trampa y navegador solo hay
-    // en los nuevos)
+    // v15: clics de robots. Cada clic guarda el navegador, la IP abreviada y si lo hizo una persona (bot = 0). Los clics
+    // anteriores se vuelven a clasificar en el paso v16, después de pasar las aperturas antiguas a la tabla opens
     $try('ALTER TABLE clicks ADD COLUMN ua VARCHAR(255)');
     $try('ALTER TABLE clicks ADD COLUMN ip VARCHAR(45)');
     $try('ALTER TABLE clicks ADD COLUMN bot INT NOT NULL DEFAULT 0');
+    set_setting('schema', '15');
+    // v16: aperturas de robots. Las visitas al píxel se guardan en la tabla opens (la crea el CREATE TABLE de arriba).
+    // Las aperturas anteriores pasan a opens (salvo las que puso un clic) y clics y aperturas se vuelven a clasificar
+    // con su hora (enlace trampa y navegador solo hay en los nuevos)
     $try('CREATE INDEX ix_opens_queue ON opens (queue_id)');
-    if ($v < 15) {
+    if ($v < 16) {
         require_once __DIR__ . '/opens.php';
         $own = false;
         try {
@@ -500,7 +502,7 @@ function migrate(): void
             if ($own) db()->commit();
         } catch (Throwable $e) { if ($own && db()->inTransaction()) db()->rollBack(); }
     }
-    set_setting('schema', '15');
+    set_setting('schema', '16');
     if ($v < 4 && function_exists('nps_bilingual_setup')) { try { nps_bilingual_setup(); } catch (Throwable $e) {} }
     try { nps_notify_setup(); } catch (Throwable $e) {}
 }
