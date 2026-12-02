@@ -111,6 +111,27 @@ if ($a === 'copy' && $isPost && $email) {
     redirect('index.php?p=emails&a=edit&id=' . $new);
 }
 
+/* ---------- «Traducir con IA»: correo nuevo, traducido al idioma elegido (el original no se toca) ---------- */
+if ($a === 'translate' && $isPost && $email) {
+    $to = lang_of($_POST['to'] ?? 'en');
+    $key = 'ai:' . (int)$_SESSION['uid'];
+    try {
+        if (!throttle_ok($key, 60, 3600)) throw new RuntimeException('Demasiadas peticiones a la IA en la última hora. Espere un poco.');
+        throttle_hit($key);
+        @set_time_limit(300);
+        $t = ai_translate_email($email, $to);
+    } catch (Throwable $e) {
+        flash('No se pudo traducir «' . $email['name'] . '»: ' . $e->getMessage(), 'err');
+        redirect('index.php?p=emails');
+    }
+    $name = preg_replace('/\s*\((ES|EN)\)$/', '', $email['name']) . ' (' . strtoupper($to) . ')';
+    $new = insert('INSERT INTO emails (name, subject, preheader, theme, header_image, body, survey_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
+        [$name, $t['subject'], $t['preheader'], $email['theme'], $email['header_image'], $t['body'], $email['survey_id'], now(), now()]);
+    q('UPDATE emails SET attachments = ?, lang = ? WHERE id = ?', [$email['attachments'] ?? null, $to, $new]);
+    flash('Correo traducido con IA a ' . ($to === 'en' ? 'inglés' : 'español') . '. Revíselo antes de enviarlo.');
+    redirect('index.php?p=emails&a=edit&id=' . $new);
+}
+
 /* ---------- Envío de prueba ---------- */
 if ($a === 'test' && $isPost && $email) {
     [$list, $bad] = test_recipients((string)($_POST['to'] ?? ''));
@@ -463,6 +484,16 @@ $state = fn($r) => $r['pending'] ? '<span class="pill pending">En cola</span>'
 // Vista: fichas lado a lado (por defecto) o la lista de siempre; se recuerda la última elegida
 $vista = in_array($_GET['vista'] ?? '', ['cuadricula', 'lista'], true) ? $_GET['vista'] : (string)($_SESSION['emails_view'] ?? 'cuadricula');
 $_SESSION['emails_view'] = $vista;
+/** «Traducir con IA» junto a «Duplicar»: idioma de destino (por defecto, el otro) y botón. */
+function translate_form(array $r, string $csrf): string
+{
+    if (!ai_enabled()) return '';
+    $to = ($r['lang'] ?? 'es') === 'en' ? 'es' : 'en';
+    return '<form method="post" action="index.php?p=emails&a=translate&id=' . (int)$r['id'] . '" class="inline ml-tr" data-translate>' . $csrf
+        . '<select name="to" aria-label="Idioma de la traducción" title="Idioma de la traducción">'
+        . '<option value="en"' . ($to === 'en' ? ' selected' : '') . '>English</option><option value="es"' . ($to === 'es' ? ' selected' : '') . '>Español</option></select>'
+        . '<button class="btn small" title="Crear un correo nuevo con este traducido por la IA al idioma elegido; el original no cambia">✨ Traducir con IA</button></form> ';
+}
 $actions = function (array $r): string {
     $id = (int)$r['id'];
     $csrf = csrf_field();
@@ -470,6 +501,7 @@ $actions = function (array $r): string {
     return ($r['sent'] || $r['pending'] ? '' : '<a class="btn small primary" href="index.php?p=emails&a=send&id=' . $id . '">Enviar</a> ')
         . ($r['sent'] || $r['pending'] || $r['last_send'] ? '<a class="btn small" href="index.php?p=emails&a=stats&id=' . $id . '">Estadísticas</a> ' : '')
         . '<form method="post" action="index.php?p=emails&a=copy&id=' . $id . '" class="inline">' . $csrf . '<button class="btn small">Duplicar</button></form> '
+        . translate_form($r, $csrf)
         . '<form method="post" action="index.php?p=emails&a=delete&id=' . $id . '" class="inline" onsubmit="return confirm(\'' . e($ask) . '\')">' . $csrf . '<button class="btn small danger">Eliminar</button></form>';
 };
 /** Ficha de un correo (vista Cuadrícula). */
@@ -499,6 +531,7 @@ $cells = function (array $r) use ($tab, $themes, $pct, $state, $sentAt): string 
     $act = ($r['sent'] || $r['pending'] ? '' : '<a class="btn small primary" href="index.php?p=emails&a=send&id=' . $id . '">Enviar</a> ')
         . ($r['sent'] || $r['pending'] || $r['last_send'] ? '<a class="btn small" href="index.php?p=emails&a=stats&id=' . $id . '">Estadísticas</a> ' : '') // sin enviar no hay estadísticas (los fallidos sí, con el motivo)
         . '<form method="post" action="index.php?p=emails&a=copy&id=' . $id . '" class="inline">' . $csrf . '<button class="btn small">Duplicar</button></form> '
+        . translate_form($r, $csrf)
         . '<form method="post" action="index.php?p=emails&a=delete&id=' . $id . '" class="inline" onsubmit="return confirm(\'' . e($ask) . '\')">' . $csrf . '<button class="btn small danger">Eliminar</button></form>';
     return '<tr><td>' . $name . '</td><td>' . e($r['subject']) . '</td><td>' . implode('</td><td>', $c) . '</td><td class="nowrap">' . $act . '</td></tr>';
 };

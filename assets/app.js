@@ -10,6 +10,11 @@
   /* Diálogos y "seleccionar todo" */
   $$('[data-open]').forEach(b => b.addEventListener('click', () => $('#' + b.dataset.open).showModal()));
   $$('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+  // «Traducir con IA» en el listado de correos: tarda unos segundos, que se vea y no se pulse dos veces
+  $$('form[data-translate]').forEach(f => f.addEventListener('submit', () => {
+    const b = $('button', f);
+    setTimeout(() => { b.disabled = true; b.textContent = 'Traduciendo…'; document.body.style.cursor = 'progress'; }, 0);
+  }));
   $$('[data-checkall]').forEach(c => c.addEventListener('change', () =>
     $$('tbody input[type=checkbox]', c.closest('table')).forEach(x => { x.checked = c.checked; })));
 

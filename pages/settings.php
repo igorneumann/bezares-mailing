@@ -177,7 +177,7 @@ layout_start('Ajustes', 'settings'); ?>
     <p class="muted">Para que la cola se envíe sola aunque cierre el navegador, cree en el panel del hosting una tarea cada 5 minutos con esta dirección:</p>
     <pre class="code">wget -q -O /dev/null "<?= e($cron) ?>"</pre>
     <h3 id="ia">Inteligencia artificial</h3>
-    <p class="muted">Con una clave de OpenAI aparece «Escribir con IA» en el editor de correos: escribe el texto a partir de una idea y mejora, acorta o hace más formal lo escrito. Solo se envía a OpenAI la idea, el texto y el asunto, nunca los datos de los contactos.</p>
+    <p class="muted">Con una clave de OpenAI aparece «Escribir con IA» en el editor de correos (escribe el texto a partir de una idea y mejora, acorta o hace más formal lo escrito) y «Traducir con IA» en el listado (crea una copia del correo traducida al inglés o al español). Solo se envía a OpenAI la idea, el texto y el asunto, nunca los datos de los contactos.</p>
     <div class="row2">
       <label>Clave de la API de OpenAI<input type="password" name="openai_key" id="openai_key" value="" autocomplete="new-password" placeholder="<?= ai_enabled() ? 'Guardada (termina en ' . e(substr(setting('openai_key'), -4)) . '); vacío = no cambiar' : 'sk-…' ?>"></label>
       <label>Modelo<input name="openai_model" value="<?= $s('openai_model') ?>" placeholder="<?= AI_DEFAULT_MODEL ?>"></label>

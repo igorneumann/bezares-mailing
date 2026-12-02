@@ -61,3 +61,77 @@ function ai_write_email(string $action, string $idea, string $draft, string $sub
     if ($r === '') throw new RuntimeException('La IA no ha devuelto nada. Inténtelo de nuevo.');
     return mb_substr($r, 0, 6000);
 }
+
+const AI_LANGS = ['es' => 'español', 'en' => 'inglés'];
+
+/**
+ * «Traducir con IA»: devuelve el correo traducido a $to (asunto, texto de vista previa y cuerpo).
+ * Solo se envían a OpenAI los textos visibles (y los alt/title de las imágenes); las etiquetas HTML, estilos,
+ * enlaces y marcadores {{...}} se quedan tal cual, byte a byte, para no romper el diseño.
+ */
+function ai_translate_email(array $email, string $to): array
+{
+    if (!isset(AI_LANGS[$to])) throw new RuntimeException('Idioma no válido.');
+    $seg = [];   // textos a traducir (ya sin entidades)
+    $add = function (string $s) use (&$seg): ?int {
+        $plain = trim(html_entity_decode($s, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        // Nada que traducir: vacío, solo marcadores, cifras, signos o direcciones
+        if ($plain === '' || !preg_match('/\p{L}/u', preg_replace('/\{\{[^}]*\}\}|https?:\/\/\S+|\S+@\S+/u', '', $plain))) return null;
+        $seg[] = $plain;
+        return count($seg) - 1;
+    };
+    $subj = $add((string)$email['subject']);
+    $pre = $add((string)$email['preheader']);
+    // Trozos del cuerpo: comentarios, etiquetas y texto entre ellas
+    $parts = preg_split('/(<!--.*?-->|<[^>]*>)/su', (string)$email['body'], -1, PREG_SPLIT_DELIM_CAPTURE);
+    $map = []; $skip = false;
+    foreach ($parts as $i => $p) {
+        if ($p === '') continue;
+        if ($p[0] === '<') {
+            if (preg_match('/^<(style|script)\b/i', $p)) $skip = true;
+            elseif (preg_match('/^<\/(style|script)\b/i', $p)) $skip = false;
+            elseif (!str_starts_with($p, '<!--') && preg_match_all('/\s(alt|title)\s*=\s*"([^"]*)"/i', $p, $mm, PREG_OFFSET_CAPTURE)) {
+                foreach ($mm[2] as $m) if (($k = $add($m[0])) !== null) $map[] = ['attr', $i, $m[1], strlen($m[0]), $k];
+            }
+            continue;
+        }
+        if (!$skip && ($k = $add($p)) !== null) $map[] = ['text', $i, 0, 0, $k];
+    }
+    // Traducción por lotes (para correos largos), como lista JSON con el mismo número de elementos
+    $out = [];
+    $system = 'Eres traductor profesional de correos comerciales de ' . setting('company', 'Bezares') . '. '
+        . 'Recibes un objeto JSON {"t": [...]} con los textos de un correo en orden; algunos son trozos de la misma frase separados por negritas o enlaces. '
+        . 'Tradúcelos al ' . AI_LANGS[$to] . ' y devuelve solo un objeto JSON {"t": [...]} con exactamente el mismo número de elementos y en el mismo orden. '
+        . 'Conserva sin traducir los marcadores {{...}}, las direcciones web y de correo, los nombres de marcas y productos, y los espacios o signos del principio y final de cada trozo. '
+        . 'Trata al cliente de usted si el idioma lo distingue. Sin comentarios ni marcas de formato.';
+    $batch = []; $len = 0;
+    $flush = function () use (&$batch, &$len, &$out, $system) {
+        if (!$batch) return;
+        $r = ai_ask($system, json_encode(['t' => $batch], JSON_UNESCAPED_UNICODE), 120);
+        $r = preg_replace('/^```(?:json)?\s*|\s*```$/', '', trim($r));
+        $d = json_decode($r, true);
+        $t = $d['t'] ?? (array_is_list((array)$d) ? $d : null);
+        if (!is_array($t) || count($t) !== count($batch)) throw new RuntimeException('La IA no ha devuelto la traducción completa. Inténtelo de nuevo.');
+        foreach ($t as $x) $out[] = is_string($x) ? $x : (string)json_encode($x);
+        $batch = []; $len = 0;
+    };
+    foreach ($seg as $s) {
+        if ($len + mb_strlen($s) > 6000) $flush();
+        $batch[] = $s; $len += mb_strlen($s);
+    }
+    $flush();
+    // Recolocar: cada texto conserva los espacios que tenía alrededor; los atributos, de atrás adelante para no mover posiciones
+    foreach (array_reverse($map) as [$kind, $i, $pos, $l, $k]) {
+        $tr = trim($out[$k]);
+        if ($kind === 'attr') $parts[$i] = substr_replace($parts[$i], htmlspecialchars($tr, ENT_QUOTES, 'UTF-8'), $pos, $l);
+        else {
+            preg_match('/^(\s*)(.*?)(\s*)$/su', $parts[$i], $ws);
+            $parts[$i] = $ws[1] . htmlspecialchars($tr, ENT_NOQUOTES, 'UTF-8') . $ws[3];
+        }
+    }
+    return [
+        'subject' => $subj === null ? (string)$email['subject'] : mb_substr(trim($out[$subj]), 0, 250),
+        'preheader' => $pre === null ? (string)$email['preheader'] : mb_substr(trim($out[$pre]), 0, 250),
+        'body' => implode('', $parts),
+    ];
+}
