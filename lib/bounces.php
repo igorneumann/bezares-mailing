@@ -327,6 +327,19 @@ function bounce_apply(array $b, string $at = ''): array
     return $done;
 }
 
+/** Prueba el buzón: se conecta, entra y abre la carpeta, sin leer ni cambiar nada. */
+function bounce_probe(string $host, int $port, string $secure, string $user, string $pass, string $folder): string
+{
+    $imap = new ImapReader($host, $port, $secure);
+    try {
+        $imap->connect($user, $pass);
+        [, $n] = $imap->examine($folder ?: 'INBOX');
+    } finally {
+        $imap->logout();
+    }
+    return "Conexión correcta con $host:$port: la carpeta " . ($folder ?: 'INBOX') . " tiene $n mensaje" . ($n === 1 ? '' : 's') . '.';
+}
+
 /** Revisa el buzón de rebotes. Devuelve líneas para el registro. */
 function bounce_run(bool $force = false, int $max = 150): array
 {

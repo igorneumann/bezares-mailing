@@ -22,6 +22,21 @@
   $$('[data-showpass]').forEach(c => c.addEventListener('change', () =>
     $$(c.dataset.showpass).forEach(i => { i.type = c.checked ? 'text' : 'password'; })));
 
+  /* Botones «Probar conexión» de Ajustes: envían el formulario tal cual está y enseñan el resultado al lado */
+  $$('[data-probe]').forEach(b => b.addEventListener('click', async () => {
+    const out = b.nextElementSibling, label = b.textContent;
+    b.disabled = true; b.textContent = 'Probando…';
+    try {
+      const r = await fetch(b.dataset.probe, { method: 'POST', body: new FormData(b.form), credentials: 'same-origin' });
+      const j = await r.json();
+      out.textContent = (j.ok ? '✓ ' : '✗ ') + j.msg;
+      out.className = j.ok ? 'oktxt' : 'badtxt';
+    } catch (e) {
+      out.textContent = '✗ No se pudo hacer la prueba (recargue la página).'; out.className = 'badtxt';
+    }
+    b.disabled = false; b.textContent = label;
+  }));
+
   $$('[data-copy]').forEach(b => b.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(b.dataset.copy); } catch (e) { prompt('Copie la dirección:', b.dataset.copy); return; }
     const t = b.textContent; b.textContent = 'Copiada ✓'; setTimeout(() => { b.textContent = t; }, 1500);

@@ -95,6 +95,34 @@ if ($a === 'selfcheck' && $isPost) {
     flash($problems ? 'Se han encontrado problemas de seguridad en el servidor: revise «Seguridad del servidor».' : 'Comprobación superada: las carpetas internas no son accesibles desde Internet.', $problems ? 'err' : 'ok');
     redirect('index.php?p=settings#seguridad');
 }
+/* Botones «Probar conexión»: prueban lo que hay escrito en el formulario (sin guardarlo); responden en JSON */
+if (($a === 'probe_smtp' || $a === 'probe_imap') && $isPost) {
+    header('Content-Type: application/json; charset=UTF-8');
+    $in = fn(string $k) => trim((string)($_POST[$k] ?? setting($k)));
+    try {
+        $key = 'probe:' . (int)$_SESSION['uid'];
+        if (!throttle_ok($key, 30, 3600)) throw new RuntimeException('Demasiadas pruebas en la última hora. Espere un poco.');
+        throttle_hit($key);
+        if ($a === 'probe_smtp') {
+            if ($in('smtp_host') === '') throw new RuntimeException('Indique el servidor SMTP.');
+            $from = valid_email($in('bounce_email')) ? $in('bounce_email') : $in('from_email');
+            if (!valid_email($from)) throw new RuntimeException('Indique el correo del remitente.');
+            $smtp = new Smtp($in('smtp_host'), (int)($in('smtp_port') ?: 587), (string)($_POST['smtp_secure'] ?? setting('smtp_secure', 'tls')), $in('smtp_user'),
+                (string)($_POST['smtp_pass'] ?? setting('smtp_pass')));
+            $msg = $smtp->probe($from);
+        } else {
+            $host = strtolower($in('bounce_host'));
+            if ($host === '' || $in('bounce_user') === '') throw new RuntimeException('Indique el servidor IMAP y el usuario del buzón de rebotes.');
+            $pass = (string)($_POST['bounce_pass'] ?? '') !== '' ? (string)$_POST['bounce_pass'] : setting('bounce_pass');
+            if ($pass === '') throw new RuntimeException('Indique la contraseña del buzón de rebotes.');
+            $msg = bounce_probe($host, (int)($in('bounce_port') ?: 993), ($_POST['bounce_secure'] ?? '') === 'tls' ? 'tls' : 'ssl', $in('bounce_user'), $pass, $in('bounce_folder'));
+        }
+        echo json_encode(['ok' => true, 'msg' => $msg], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) {
+        echo json_encode(['ok' => false, 'msg' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    }
+    return;
+}
 if ($a === 'bounces' && $isPost) {
     if (!bounce_enabled()) { flash('Indique el servidor IMAP y el usuario del buzón de rebotes y guarde los ajustes.', 'err'); redirect('index.php?p=settings#rebotes'); }
     $lines = bounce_run(true);
@@ -186,6 +214,7 @@ layout_start('Ajustes', 'settings'); ?>
     </div>
     <label>Contraseña SMTP<input type="password" name="smtp_pass" id="smtp_pass" value="<?= $s('smtp_pass') ?>" autocomplete="new-password"></label>
     <label class="check showpass"><input type="checkbox" data-showpass="#smtp_pass"> Mostrar contraseña</label>
+    <p class="probe"><button type="button" class="btn" data-probe="index.php?p=settings&a=probe_smtp">Probar conexión SMTP</button> <span class="muted">Se conecta con los datos escritos (aunque no estén guardados) y comprueba el usuario y el remitente, sin enviar ningún correo.</span></p>
     <div class="row2">
       <label>Correos por lote<input type="number" min="1" max="200" name="batch" value="<?= $s('batch', '20') ?>"></label>
       <label>Límite por hora (0 = sin límite)<input type="number" min="0" name="hourly_limit" value="<?= $s('hourly_limit', '0') ?>"></label>
@@ -212,6 +241,7 @@ layout_start('Ajustes', 'settings'); ?>
       <label>Contraseña<input type="password" name="bounce_pass" id="bounce_pass" value="" autocomplete="new-password" placeholder="<?= setting('bounce_pass') !== '' ? 'Guardada; vacío = no cambiar' : '' ?>"></label>
       <label>Carpeta<input name="bounce_folder" value="<?= $s('bounce_folder', 'INBOX') ?>"></label>
     </div>
+    <p class="probe"><button type="button" class="btn" data-probe="index.php?p=settings&a=probe_imap">Probar conexión IMAP</button> <span class="muted">Entra en el buzón con los datos escritos (aunque no estén guardados), sin leer ni cambiar nada.</span></p>
     <?php if (bounce_enabled()): $nb = all("SELECT kind, COUNT(*) n FROM bounces WHERE at >= ? GROUP BY kind", [date('Y-m-d H:i:s', time() - 30 * 86400)]); $nb = array_column($nb, 'n', 'kind'); ?>
       <p class="muted">Solo se lee (no se borra ni se marca nada). <?= setting('bounce_last_error') !== '' ? '<span class="badtxt">Último error: ' . e(setting('bounce_last_error')) . '</span>' : (setting('bounce_last_ok') !== '' ? 'Última revisión: ' . e(setting('bounce_last_ok')) . '.' : 'Todavía no se ha revisado.') ?>
         Últimos 30 días: <?= (int)($nb['hard'] ?? 0) ?> permanentes, <?= (int)($nb['soft'] ?? 0) ?> temporales, <?= (int)($nb['block'] ?? 0) ?> rechazados por el destino.</p>

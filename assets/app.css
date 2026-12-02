@@ -306,7 +306,7 @@ label.en,.enbox label{color:#0b5f87!important}.enbox{border:1px dashed #9fc3d6;b
 .stattable td.num{white-space:nowrap;font-variant-numeric:tabular-nums}.stattable td.num small{color:var(--muted);margin-left:.15rem}
 .stattable tr[data-href]{cursor:pointer}.stattable tr[data-href]:hover td{background:#eaf5fb}
 .stattable .linkcell{max-width:340px;word-break:break-all;font-size:.88rem}
-.badtxt{color:var(--bad)}
+.badtxt{color:var(--bad)}.oktxt{color:var(--ok)}.probe{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}.probe .btn{flex:none}
 @media (max-width:900px){.statkpis{grid-template-columns:1fr 1fr}.kpi.stat b{font-size:1.5rem}.statfilters select,.statfilters input{min-width:0;width:100%}.statfilters label{flex:1 1 140px}}
 
 /* Generador de newsletter: elección de diseño */

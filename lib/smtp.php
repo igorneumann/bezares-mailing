@@ -50,6 +50,20 @@ class Smtp
         $this->expect(250);
     }
 
+    /** Prueba la conexión: se conecta, se identifica y comprueba que acepta ese remitente del sobre, sin enviar nada. */
+    public function probe(string $from): string
+    {
+        try {
+            $this->connect();
+            try { $this->cmd("MAIL FROM:<$from>", 250); }
+            catch (RuntimeException $e) { throw new RuntimeException("El servidor no acepta <$from> como remitente del sobre: " . $e->getMessage()); }
+            $this->cmd('RSET', 250);
+        } finally {
+            $this->close();
+        }
+        return "Conexión correcta con $this->host:$this->port" . ($this->user !== '' ? ', usuario aceptado' : '') . " y remitente <$from> aceptado.";
+    }
+
     public function reset(): void
     {
         try { if ($this->sock) $this->cmd('RSET', 250); } catch (Throwable $e) { $this->close(); }
