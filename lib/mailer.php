@@ -4,6 +4,7 @@ require_once __DIR__ . '/modern.php';
 require_once __DIR__ . '/smtp.php';
 require_once __DIR__ . '/surveyform.php';
 require_once __DIR__ . '/themes.php';
+require_once __DIR__ . '/clicks.php';
 
 /* ---------- Temas ---------- */
 
@@ -388,6 +389,10 @@ function render_email(array $email, array $contact, array $ctx = []): array
     $text = html_to_text($html);
     if ($qid && !empty($ctx['track'])) {
         $html = track_links($html, (int)$qid, [$unsub, $view]);
+        // Enlace trampa invisible al principio del cuerpo: descubre a los antivirus que abren todos los enlaces
+        $trap = click_trap_html((int)$qid);
+        $html = preg_replace_callback('/<body\b[^>]*>/i', fn($m) => $m[0] . $trap, $html, 1, $nb) ?? $html;
+        if (!$nb) $html = $trap . $html;
         $px = '<img src="' . e(base_url() . '/o.php?q=' . $qid . '&h=' . sign('o' . $qid)) . '" width="1" height="1" alt="" style="display:block;border:0;">';
         $html = str_ireplace('</body>', $px . '</body>', $html, $n);
         if (!$n) $html .= $px;

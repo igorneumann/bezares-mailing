@@ -136,7 +136,7 @@ $LP = [$fromTs, $toTs];
 $LW = '';
 if ($tag !== '') { $LW = ' AND s.tag = ?'; $LP[] = $tag === '_' ? '' : $tag; }
 foreach (all("SELECT c.url, c.queue_id FROM clicks c JOIN queue q ON q.id = c.queue_id JOIN sends s ON s.id = q.send_id
-    WHERE c.at BETWEEN ? AND ?$LW ORDER BY c.id DESC LIMIT 20000", $LP) as $r) {
+    WHERE c.bot = 0 AND c.at BETWEEN ? AND ?$LW ORDER BY c.id DESC LIMIT 20000", $LP) as $r) {
     $k = $linkLabel((string)$r['url']);
     $links[$k] ??= ['clicks' => 0, 'people' => []];
     $links[$k]['clicks']++;
@@ -145,6 +145,10 @@ foreach (all("SELECT c.url, c.queue_id FROM clicks c JOIN queue q ON q.id = c.qu
 uasort($links, fn($a, $b) => count($b['people']) <=> count($a['people']) ?: $b['clicks'] <=> $a['clicks']);
 $links = array_slice($links, 0, 12, true);
 
+// Clics descartados en el periodo: robots (antivirus de correo, vistas previas) y repeticiones del mismo enlace
+$dropped = ['bots' => 0, 'repeats' => 0];
+foreach (all("SELECT c.bot, COUNT(*) n FROM clicks c JOIN queue q ON q.id = c.queue_id JOIN sends s ON s.id = q.send_id
+    WHERE c.bot <> 0 AND c.at BETWEEN ? AND ?$LW GROUP BY c.bot", $LP) as $r) $dropped[(int)$r['bot'] === 2 ? 'repeats' : 'bots'] += (int)$r['n'];
 $clickSince = (string)val('SELECT MIN(at) FROM clicks');
 $pending = (int)val("SELECT COUNT(*) FROM queue WHERE status IN ('pending','sending')");
 
@@ -335,7 +339,8 @@ layout_start('Estadísticas', 'stats'); ?>
   <b>Abiertos</b> cuenta a quien cargó las imágenes del correo o hizo clic en él: algunos programas de correo bloquean las imágenes y otros (Apple Mail) las cargan solos, así que la apertura es orientativa.
   <b>Conversiones</b> son los envíos en los que se hizo clic en algún enlace o se respondió la encuesta del correo.
   <?php if ($clickSince !== ''): ?>Los clics se registran desde el <?= $fmt($clickSince) ?>.<?php else: ?>Los clics se registran en los correos enviados a partir de esta versión; los envíos anteriores solo tienen aperturas y respuestas.<?php endif ?>
-  Los antivirus de algunas empresas abren los enlaces para revisarlos, lo que puede sumar algún clic que no hizo una persona.
+  Los antivirus de correo de muchas empresas abren todos los enlaces para revisarlos: esos clics no cuentan (se detectan con un enlace invisible, por el navegador y por pulsar varios enlaces en pocos segundos), y el mismo enlace repetido antes de 5 minutos cuenta una vez.
+  <?php if ($dropped['bots'] || $dropped['repeats']): ?>En este periodo se han descartado <?= number_format($dropped['bots'], 0, ',', '.') ?> clic(s) de robots y <?= number_format($dropped['repeats'], 0, ',', '.') ?> repetición(es).<?php endif ?>
 </p>
 <script>document.querySelectorAll('.stattable tr[data-href]').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('a')) location.href = tr.dataset.href; }));</script>
 <?php layout_end();

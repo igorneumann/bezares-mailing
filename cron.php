@@ -14,6 +14,8 @@ if (PHP_SAPI !== 'cli' && !hash_equals(setting('cron_key', token()), (string)($_
 header('Content-Type: text/plain; charset=UTF-8');
 migrate();
 set_setting('cron_last', now());
+// Clics de la última hora: se vuelven a clasificar por si los de una ráfaga de robots llegaron a la vez (lib/clicks.php)
+try { click_recount_since(date('Y-m-d H:i:s', time() - 3600)); } catch (Throwable $e) {}
 foreach (automation_run() as $line) echo $line, "\n";
 // RGPD: plazos de conservación, una vez al día
 try { foreach (gdpr_retention() as $line) echo $line, "\n"; } catch (Throwable $e) { echo 'RGPD: ERROR ', $e->getMessage(), "\n"; }

@@ -89,7 +89,7 @@ function schema_sql(string $driver): array
         "queue (id $pk, send_id INT NOT NULL, email_id INT NOT NULL, contact_id INT NOT NULL,
             status VARCHAR(20) NOT NULL DEFAULT 'pending', error VARCHAR(500), sent_at VARCHAR(19), opened_at VARCHAR(19),
             clicked_at VARCHAR(19), clicks INT NOT NULL DEFAULT 0, unsub_at VARCHAR(19))",
-        "clicks (id $pk, queue_id INT NOT NULL, url VARCHAR(1000) NOT NULL, at VARCHAR(19) NOT NULL)",
+        "clicks (id $pk, queue_id INT NOT NULL, url VARCHAR(1000) NOT NULL, at VARCHAR(19) NOT NULL, ua VARCHAR(255), ip VARCHAR(45), bot INT NOT NULL DEFAULT 0)",
         "surveys (id $pk, slug VARCHAR(80) NOT NULL UNIQUE, title VARCHAR(255) NOT NULL, description TEXT,
             thanks TEXT, max_per_contact INT NOT NULL DEFAULT 1, active INT NOT NULL DEFAULT 1,
             is_public INT NOT NULL DEFAULT 1, created_at VARCHAR(19) NOT NULL, title_en VARCHAR(255), description_en TEXT, thanks_en TEXT,

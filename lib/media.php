@@ -419,7 +419,7 @@ function media_usage(string $name): array
 function migrate(): void
 {
     $v = (int)setting('schema', '1');
-    if ($v >= 14) return;
+    if ($v >= 15) return;
     $try = function (string $sql) { try { db()->exec($sql); } catch (Throwable $e) { /* ya existe */ } };
     if ($v < 2) $try('ALTER TABLE emails ADD COLUMN attachments TEXT');
     // v3: tabla de campañas NPS automáticas (CREATE TABLE IF NOT EXISTS del esquema completo)
@@ -482,6 +482,16 @@ function migrate(): void
     // v14: el listado (etiqueta) al que va cada correo se elige en el editor, en «Ajustes del correo», y se guarda con él
     $try("ALTER TABLE emails ADD COLUMN tag VARCHAR(190) NOT NULL DEFAULT ''");
     set_setting('schema', '14');
+    // v15: clics de robots. Cada clic guarda el navegador, la IP abreviada y si lo hizo una persona (bot = 0); los
+    // clics anteriores se vuelven a clasificar con su hora (enlace trampa y navegador solo hay en los nuevos)
+    $try('ALTER TABLE clicks ADD COLUMN ua VARCHAR(255)');
+    $try('ALTER TABLE clicks ADD COLUMN ip VARCHAR(45)');
+    $try('ALTER TABLE clicks ADD COLUMN bot INT NOT NULL DEFAULT 0');
+    if ($v < 15) {
+        require_once __DIR__ . '/clicks.php';
+        try { click_recount_since(); } catch (Throwable $e) {}
+    }
+    set_setting('schema', '15');
     if ($v < 4 && function_exists('nps_bilingual_setup')) { try { nps_bilingual_setup(); } catch (Throwable $e) {} }
     try { nps_notify_setup(); } catch (Throwable $e) {}
 }

@@ -314,7 +314,7 @@ if ($a === 'send' && $email) {
     $history = all("SELECT s.*, (SELECT COUNT(*) FROM queue q WHERE q.send_id = s.id AND q.status = 'sent') sent,
         (SELECT COUNT(*) FROM queue q WHERE q.send_id = s.id AND q.status = 'failed') failed,
         (SELECT COUNT(*) FROM queue q WHERE q.send_id = s.id AND q.status IN ('pending','sending')) pending,
-        (SELECT COUNT(*) FROM queue q WHERE q.send_id = s.id AND q.opened_at IS NOT NULL) opened
+        (SELECT COUNT(*) FROM queue q WHERE q.send_id = s.id AND (q.opened_at IS NOT NULL OR q.clicked_at IS NOT NULL)) opened
         FROM sends s WHERE s.email_id = ? ORDER BY s.id DESC", [$id]);
     $ready = valid_email(setting('from_email')) && (setting('driver') === 'mail' || setting('smtp_host') !== '');
     layout_start('Enviar', 'emails'); ?>
@@ -508,7 +508,7 @@ if ($a === 'edit') {
 /* ---------- Listado: pestañas Por enviar · En cola · Enviados (archivados por mes) · Todos ---------- */
 $rows = all("SELECT e.*, s.title survey,
     (SELECT COUNT(*) FROM queue q WHERE q.email_id = e.id AND q.status = 'sent') sent,
-    (SELECT COUNT(*) FROM queue q WHERE q.email_id = e.id AND q.opened_at IS NOT NULL) opened,
+    (SELECT COUNT(*) FROM queue q WHERE q.email_id = e.id AND (q.opened_at IS NOT NULL OR q.clicked_at IS NOT NULL)) opened,
     (SELECT COUNT(*) FROM queue q WHERE q.email_id = e.id AND q.status IN ('pending','sending')) pending,
     (SELECT MAX(q.sent_at) FROM queue q WHERE q.email_id = e.id AND q.status = 'sent') last_sent,
     (SELECT MAX(d.created_at) FROM sends d WHERE d.email_id = e.id) last_send

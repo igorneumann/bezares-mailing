@@ -83,7 +83,8 @@ function gdpr_export(string $email): array
         $out['envios'] = array_map(fn($q) => ['correo' => $q['subject'] ?: $q['name'], 'listado' => $q['tag'], 'estado' => $q['status'],
             'enviado' => $q['sent_at'], 'abierto' => $q['opened_at'], 'primer_clic' => $q['clicked_at'], 'clics' => (int)$q['clicks'],
             'baja_desde_este_correo' => $q['unsub_at'],
-            'enlaces_pulsados' => array_map(fn($k) => ['url' => $k['url'], 'fecha' => $k['at']], all('SELECT url, at FROM clicks WHERE queue_id = ? ORDER BY id', [$q['id']]))], $queue);
+            'enlaces_pulsados' => array_map(fn($k) => ['url' => $k['url'], 'fecha' => $k['at'], 'navegador' => $k['ua'], 'ip_abreviada' => $k['ip'],
+                'cuenta' => (int)$k['bot'] === 0], all('SELECT url, at, ua, ip, bot FROM clicks WHERE queue_id = ? ORDER BY id', [$q['id']]))], $queue);
     } else {
         $out['contacto'] = null;
     }
