@@ -613,3 +613,31 @@ dialog.ml-pv{width:min(760px,96vw);padding:1rem 1.2rem}dialog.ml-pv .head{margin
 .ml-pv-frame{background:#f3f5f7;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .ml-pv-frame iframe{display:block;width:100%;height:calc(100vh - 190px);min-height:400px;border:0;margin:0 auto;background:#fff}
 .ml-pv-frame.mob iframe{width:390px;max-width:100%;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+
+/* Barra del editor de correos en una línea: cuatro bloques + «Más» y la pastilla Deshacer / Rehacer / Código */
+.editor{overflow:visible}.editor>.toolbar{border-radius:var(--radius) var(--radius) 0 0}
+.editor>.canvaswrap,.editor>.source{border-radius:0 0 var(--radius) var(--radius)}
+.tb{flex-wrap:nowrap;gap:6px;padding:8px 10px;position:relative;z-index:5}
+.tb button,.tb summary{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;white-space:nowrap;font-size:.87rem;color:var(--ink);border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer}
+.tb>button:hover,.tb summary:hover{border-color:var(--brand);color:var(--brand)}
+.tb-i{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tb-sep{width:1px;height:22px;background:var(--line);margin:0 2px;flex:none}
+.tb-more{position:relative}
+.tb summary{list-style:none;user-select:none}.tb summary::-webkit-details-marker{display:none}
+.tb summary .tb-i{width:15px;height:15px;transition:transform .15s}
+.tb-more[open] summary{border-color:var(--brand);color:var(--brand);background:var(--brand-l)}.tb-more[open] summary .tb-i{transform:rotate(180deg)}
+.tb-menu{position:absolute;top:calc(100% + 6px);left:0;z-index:30;width:440px;max-width:80vw;padding:6px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(16,24,40,.16)}
+.tb-g{display:flex;flex-wrap:wrap;gap:5px;padding:8px}.tb-g+.tb-g{border-top:1px solid var(--line)}
+.tb-g b{flex-basis:100%;font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.tb-g button{height:30px;padding:0 10px;font-size:.84rem;background:#f8fafb}.tb-g button:hover{background:var(--brand-l);border-color:var(--brand);color:var(--brand)}
+.tb-g [data-var]{font-family:ui-monospace,Consolas,monospace;font-size:.8rem}
+.tb-hist{margin-left:auto;display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:11px;background:var(--brand);flex:none}
+.tb .tb-hist button{height:30px;padding:0 9px;border:0;border-radius:8px;background:transparent;color:#fff;font-weight:600}
+.tb .tb-hist button:hover{background:rgba(255,255,255,.16)}
+.tb .tb-hist button.on{background:#fff;color:var(--brand)}
+.tb .tb-hist .tb-i{width:19px;height:19px;stroke-width:2.1}
+.tb .ai-w-btn{flex:none}
+.editor{container-type:inline-size}
+@container (max-width:720px){.tb-hist button span{display:none}.tb>button[data-add]{padding:0 9px}}
+@container (max-width:580px){.tb>button[data-add]{font-size:0;gap:0;padding:0 8px}.tb>button[data-add] .tb-i{width:18px;height:18px}}
+@container (max-width:400px){.tb{flex-wrap:wrap}}

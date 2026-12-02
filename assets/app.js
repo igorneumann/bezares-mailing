@@ -800,14 +800,22 @@
       canvas.addEventListener('click', () => { if (aiBox.isConnected && !aiStart && sel && canvas.contains(sel)) aiBlock = topOf(sel); });
       if (ed.hasAttribute('data-ai-start')) aiOpen(true); // correo nuevo: empieza escribiendo con IA, dentro del correo
     }
-    $('[data-act=var]', ed).addEventListener('change', e => {
-      const v = e.target.value; e.target.value = '';
-      if (!v) return;
+    // Menú «Más» de la barra: se cierra al elegir algo, al hacer clic fuera o con Escape
+    const more = $('.tb-more', ed);
+    if (more) {
+      more.addEventListener('click', e => { if (e.target.closest('[data-add],[data-var]')) more.open = false; });
+      document.addEventListener('click', e => { if (more.open && !more.contains(e.target)) more.open = false; });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && more.open) { more.open = false; $('summary', more).focus(); } });
+      document.addEventListener('pointermove', () => { if (adding && adding.on && more.open) more.open = false; }); // al arrastrar un bloque, que no tape el correo
+    }
+    $$('[data-var]', ed).forEach(b => b.addEventListener('mousedown', e => e.preventDefault())); // que no se pierda el cursor del texto
+    $$('[data-var]', ed).forEach(b => b.addEventListener('click', () => {
+      const v = b.dataset.var;
       if (html) { source.setRangeText(v, source.selectionStart, source.selectionEnd, 'end'); return; }
       if (lastRange && canvas.contains(lastRange.commonAncestorContainer)) { const s = window.getSelection(); s.removeAllRanges(); s.addRange(lastRange); }
       else canvas.focus();
       document.execCommand('insertText', false, v); sync();
-    });
+    }));
     $('[data-act=undo]', ed).addEventListener('click', () => travel(-1));
     $('[data-act=redo]', ed).addEventListener('click', () => travel(1));
     const srcBtn = $('[data-act=source]', ed);

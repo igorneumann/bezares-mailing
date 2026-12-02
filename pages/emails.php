@@ -415,31 +415,37 @@ if ($a === 'edit') {
     <div class="split editing">
       <div>
         <div class="card editor" data-brand="<?= brand_color() ?>"<?= !$m['id'] && ai_enabled() ? ' data-ai-start' : '' ?>>
-          <div class="toolbar">
-            <span class="tlabel">Añadir:</span>
-            <?php if (ai_enabled()): ?><button type="button" class="ai-w-btn" data-act="ai" title="Escribir el texto del correo con IA, o mejorar el párrafo elegido">✨ Escribir con IA</button><?php endif ?>
-            <button type="button" data-add="text">Texto</button>
-            <button type="button" data-add="title">Título</button>
-            <button type="button" data-add="image">Imagen</button>
-            <button type="button" data-add="button">Botón</button>
-            <button type="button" data-add="article">Artículo</button>
-            <button type="button" data-add="columns">2 columnas</button>
-            <button type="button" data-add="table">Tabla</button>
-            <button type="button" data-add="divider">Separador</button>
-            <button type="button" data-add="callout">Destacado</button>
-            <button type="button" data-add="news">Noticia</button>
-            <button type="button" data-add="news2">2 noticias</button>
-            <button type="button" data-add="stats">Cifras</button>
-            <button type="button" data-add="hero">Cabecera oferta</button>
-            <button type="button" data-add="products">2 productos</button>
-            <button type="button" data-add="coupon">Cupón</button>
-            <button type="button" data-add="event">Datos del evento</button>
-            <button type="button" data-add="survey">Encuesta</button>
-            <select data-act="var"><option value="">Campo del contacto…</option><option>{{nombre}}</option><option>{{apellidos}}</option><option>{{empresa}}</option><option>{{email}}</option></select>
-            <span class="right">
-              <button type="button" data-act="undo" title="Deshacer">↶ Deshacer</button>
-              <button type="button" data-act="redo" title="Rehacer">↷</button>
-              <button type="button" data-act="source" title="Editar el código HTML">&lt;/&gt;</button>
+          <?php /* Barra de una línea: los cuatro bloques de siempre a la vista, el resto en «Más», y a la derecha
+                   una pastilla con Deshacer, Rehacer y Código. Iconos SVG en línea (sin librerías). */
+          $ico = fn(string $d) => '<svg class="tb-i" viewBox="0 0 24 24" aria-hidden="true"><path d="' . $d . '"/></svg>'; ?>
+          <div class="toolbar tb">
+            <?php if (ai_enabled()): ?><button type="button" class="ai-w-btn" data-act="ai" title="Escribir el texto del correo con IA, o mejorar el párrafo elegido">✨ IA</button><span class="tb-sep"></span><?php endif ?>
+            <button type="button" data-add="text" title="Añadir un párrafo de texto (o arrástrelo a su sitio)"><?= $ico('M4 6h16M4 12h10M4 18h14') ?>Texto</button>
+            <button type="button" data-add="title" title="Añadir un título"><?= $ico('M7 12h10M7 5v14M17 5v14M15 19h4M15 5h4M5 19h4M5 5h4') ?>Título</button>
+            <button type="button" data-add="image" title="Añadir una imagen"><?= $ico('M15 8h.01M3 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 16l5-5c.93-.9 2.07-.9 3 0l5 5M14 14l1-1c.93-.9 2.07-.9 3 0l3 3') ?>Imagen</button>
+            <button type="button" data-add="button" title="Añadir un botón con enlace"><?= $ico('M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM8 12h8') ?>Botón</button>
+            <details class="tb-more">
+              <summary title="Más bloques y campos del contacto">Más<?= $ico('M6 9l6 6 6-6') ?></summary>
+              <div class="tb-menu">
+                <div class="tb-g"><b>Estructura</b>
+                  <button type="button" data-add="columns">2 columnas</button><button type="button" data-add="table">Tabla</button>
+                  <button type="button" data-add="divider">Separador</button><button type="button" data-add="callout">Destacado</button>
+                  <button type="button" data-add="article">Artículo</button></div>
+                <div class="tb-g"><b>Noticias</b>
+                  <button type="button" data-add="news">Noticia</button><button type="button" data-add="news2">2 noticias</button>
+                  <button type="button" data-add="stats">Cifras</button></div>
+                <div class="tb-g"><b>Promoción</b>
+                  <button type="button" data-add="hero">Cabecera oferta</button><button type="button" data-add="products">2 productos</button>
+                  <button type="button" data-add="coupon">Cupón</button><button type="button" data-add="event">Datos del evento</button>
+                  <button type="button" data-add="survey">Encuesta</button></div>
+                <div class="tb-g"><b>Campo del contacto</b>
+                  <?php foreach (['nombre', 'apellidos', 'empresa', 'email'] as $v): ?><button type="button" data-var="{{<?= $v ?>}}">{{<?= $v ?>}}</button><?php endforeach ?></div>
+              </div>
+            </details>
+            <span class="tb-hist">
+              <button type="button" data-act="undo" title="Deshacer"><?= $ico('M9 14l-4-4 4-4M5 10h11a4 4 0 1 1 0 8h-1') ?><span>Deshacer</span></button>
+              <button type="button" data-act="redo" title="Rehacer" aria-label="Rehacer"><?= $ico('M15 14l4-4-4-4M19 10H8a4 4 0 1 0 0 8h1') ?></button>
+              <button type="button" data-act="source" title="Editar el código HTML" aria-label="Código HTML"><?= $ico('M7 8l-4 4 4 4M17 8l4 4-4 4M14 4l-4 16') ?></button>
             </span>
           </div>
           <div class="canvaswrap"><div class="canvas" contenteditable="true"></div><div class="selmark" hidden></div></div>
