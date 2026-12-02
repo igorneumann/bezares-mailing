@@ -107,7 +107,7 @@ function custom_theme_html(array $c): string
     $pad = $c['padding'];
     $outerPad = $r ? '24px 12px' : '0';
     $view = $c['view_link'] ? '<tr><td align="right" style="padding:12px ' . $pad . 'px 0;font-family:' . $f . ';font-size:11px;color:' . $c['footer_color'] . ';"><a href="{{ver_url}}" style="color:' . $c['footer_color'] . ';text-decoration:underline;">{{txt_ver}}</a></td></tr>' : '';
-    $band = $c['header'] === 'banda' ? '<tr><td height="8" style="height:8px;line-height:8px;font-size:8px;background-color:' . $accent . ';' . ($r ? 'border-radius:' . $r . 'px ' . $r . 'px 0 0;' : '') . '">&nbsp;</td></tr>' : '';
+    $band = $c['header'] === 'banda' ? '<!--sin_cabecera--><tr><td height="8" style="height:8px;line-height:8px;font-size:8px;background-color:' . $accent . ';' . ($r ? 'border-radius:' . $r . 'px ' . $r . 'px 0 0;' : '') . '">&nbsp;</td></tr><!--/sin_cabecera-->' : '';
     $header = '';
     if ($c['header'] !== 'ninguna') {
         $align = $c['header'] === 'izquierda' ? 'left' : 'center';
