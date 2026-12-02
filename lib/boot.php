@@ -91,6 +91,8 @@ function schema_sql(string $driver): array
             clicked_at VARCHAR(19), clicks INT NOT NULL DEFAULT 0, unsub_at VARCHAR(19))",
         "clicks (id $pk, queue_id INT NOT NULL, url VARCHAR(1000) NOT NULL, at VARCHAR(19) NOT NULL, ua VARCHAR(255), ip VARCHAR(45), bot INT NOT NULL DEFAULT 0)",
         "opens (id $pk, queue_id INT NOT NULL, at VARCHAR(19) NOT NULL, ua VARCHAR(255), ip VARCHAR(45), bot INT NOT NULL DEFAULT 0)",
+        "bounces (id $pk, queue_id INT NOT NULL, contact_id INT NOT NULL, email VARCHAR(190) NOT NULL, kind VARCHAR(10) NOT NULL,
+            code VARCHAR(20) NOT NULL DEFAULT '', diag VARCHAR(500) NOT NULL DEFAULT '', at VARCHAR(19) NOT NULL)",
         "surveys (id $pk, slug VARCHAR(80) NOT NULL UNIQUE, title VARCHAR(255) NOT NULL, description TEXT,
             thanks TEXT, max_per_contact INT NOT NULL DEFAULT 1, active INT NOT NULL DEFAULT 1,
             is_public INT NOT NULL DEFAULT 1, created_at VARCHAR(19) NOT NULL, title_en VARCHAR(255), description_en TEXT, thanks_en TEXT,
@@ -126,6 +128,8 @@ function schema_sql(string $driver): array
     $sql[] = "CREATE INDEX ix_throttle ON throttle (k, at)";
     $sql[] = "CREATE INDEX ix_queue_sent ON queue (sent_at)";
     $sql[] = "CREATE INDEX ix_clicks_queue ON clicks (queue_id)";
+    $sql[] = "CREATE INDEX ix_bounces_queue ON bounces (queue_id)";
+    $sql[] = "CREATE INDEX ix_bounces_contact ON bounces (contact_id, at)";
     $sql[] = "CREATE INDEX ix_questions_survey ON questions (survey_id)";
     $sql[] = "CREATE INDEX ix_remember_user ON remember_tokens (user_id)";
     $sql[] = "CREATE INDEX ix_gdpr_consents_contact ON gdpr_consents (contact_id)";

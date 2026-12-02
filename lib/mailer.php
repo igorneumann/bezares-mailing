@@ -5,6 +5,7 @@ require_once __DIR__ . '/smtp.php';
 require_once __DIR__ . '/surveyform.php';
 require_once __DIR__ . '/themes.php';
 require_once __DIR__ . '/clicks.php';
+require_once __DIR__ . '/bounces.php';
 
 /* ---------- Temas ---------- */
 
@@ -435,14 +436,16 @@ function deliver(string $to, array $r, ?Smtp &$smtp = null): void
         'from_email' => $from, 'from_name' => setting('from_name'), 'to' => $to,
         'reply_to' => $r['reply_to'] ?? setting('reply_to'), 'subject' => $r['subject'],
         'html' => $r['html'], 'text' => $r['text'], 'unsub_url' => $r['unsub'] ?? '',
-        'attachments' => $r['attachments'] ?? [],
+        'attachments' => $r['attachments'] ?? [], 'ref' => !empty($r['queue_id']) ? bounce_ref((int)$r['queue_id']) : '',
     ]);
+    // Remitente del sobre: el buzón de rebotes si está configurado (los avisos de no entregado van ahí)
+    $envelope = bounce_envelope((int)($r['queue_id'] ?? 0));
     if (setting('driver', 'smtp') === 'mail') {
         $subject = $headers['Subject'];
         unset($headers['Subject'], $headers['To']);
         $lines = [];
         foreach ($headers as $k => $v) $lines[] = "$k: $v";
-        if (!@mail($to, $subject, $body, implode("\r\n", $lines), '-f' . $from))
+        if (!@mail($to, $subject, $body, implode("\r\n", $lines), '-f' . $envelope))
             throw new RuntimeException('La función mail() del servidor rechazó el envío.');
         return;
     }
@@ -451,7 +454,7 @@ function deliver(string $to, array $r, ?Smtp &$smtp = null): void
     $raw = '';
     foreach ($headers as $k => $v) $raw .= "$k: $v\r\n";
     try {
-        $smtp->send($from, $to, $raw . "\r\n" . $body);
+        $smtp->send($envelope, $to, $raw . "\r\n" . $body);
     } catch (Throwable $e) {
         $smtp->close();
         throw $e;
@@ -497,7 +500,7 @@ function process_queue(?int $max = null, array $only = []): array
             continue;
         }
         try {
-            $r = render_email($email, $contact, ['queue_id' => $id, 'track' => true]);
+            $r = render_email($email, $contact, ['queue_id' => $id, 'track' => true]) + ['queue_id' => $id];
             deliver($contact['email'], $r, $smtp);
             q("UPDATE queue SET status = 'sent', sent_at = ?, error = NULL WHERE id = ?", [now(), $id]);
             $res['sent']++;

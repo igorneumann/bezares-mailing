@@ -12,7 +12,7 @@ El usuario (Igor) escribe en español: responder en español.
 - `lib/`: `boot.php` (esquema, ajustes, layout del panel con barra lateral), `security.php` (cabeceras, throttle, SSRF,
   canonical host), `mailer.php` (render de correos, cola, SMTP, encuestas, agradecimientos), `modern.php` (temas
   «Moderno» y bloques), `media.php` (biblioteca y migraciones `migrate()`), `auto.php` (NPS trimestral, generador de
-  newsletter desde WordPress), `ai.php` («Escribir con IA» con OpenAI; clave y modelo en Ajustes, por defecto
+  newsletter desde WordPress), `bounces.php` (buzón de rebotes por IMAP, Return-Path/VERP), `ai.php` («Escribir con IA» con OpenAI; clave y modelo en Ajustes, por defecto
   `gpt-5.6-luna`), `xlsx.php`, `seed.php`.
 - `pages/`: una por pestaña del panel (contactos, etiquetas, correos, estadísticas, biblioteca, temas, encuestas, automatización,
   privacidad, ajustes). Los temas propios (pestaña Temas, `lib/themes.php`) se guardan en el ajuste `custom_themes` con slug `propio-N`.
@@ -20,7 +20,7 @@ El usuario (Igor) escribe en español: responder en español.
 - `data/` (NO está en git): `config.php` (secreto, `base_url`, BD) y la base SQLite. No subir nunca a GitHub.
 
 ## Convenciones
-- Esquema versionado en `migrate()` (lib/media.php), ahora v16. Cada cambio de esquema: añadir columnas en el CREATE
+- Esquema versionado en `migrate()` (lib/media.php), ahora v17. Cada cambio de esquema: añadir columnas en el CREATE
   de `lib/boot.php` y un paso `$try('ALTER ...')` + `set_setting('schema', 'N')`.
 - Seguridad: CSRF en todos los POST, `e()` para escapar, enlaces públicos firmados con `sign()`, consultas con parámetros.
 - Correos: el color de botones va en la celda (`bgcolor`) para Outlook; nada de flexbox; clase `mstack`/`col2` para

@@ -2,12 +2,23 @@
 $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 $fields = ['company', 'address', 'color', 'unsub_text', 'from_name', 'from_email', 'reply_to', 'driver',
     'smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'batch', 'hourly_limit',
+    'bounce_email', 'bounce_host', 'bounce_port', 'bounce_secure', 'bounce_user', 'bounce_folder', 'bounce_soft_limit',
     'social_web', 'social_linkedin', 'social_x', 'social_facebook', 'social_youtube', 'google_review_url'];
 
 if ($a === 'save' && $isPost) {
     foreach ($fields as $f) if (isset($_POST[$f])) set_setting($f, trim((string)$_POST[$f]));
     if (setting('google_review_url') !== '' && !preg_match('#^https?://#i', setting('google_review_url'))) set_setting('google_review_url', '');
     if (isset($_POST['smtp_pass'])) set_setting('smtp_pass', (string)$_POST['smtp_pass']);
+    // Rebotes: la contraseña no se vuelve a mostrar (vacío = se queda la guardada)
+    if (isset($_POST['bounce_host'])) {
+        set_setting('bounce_verp', !empty($_POST['bounce_verp']) ? '1' : '0');
+        if (trim((string)($_POST['bounce_pass'] ?? '')) !== '') set_setting('bounce_pass', (string)$_POST['bounce_pass']);
+        if (setting('bounce_email') !== '' && !valid_email(setting('bounce_email'))) set_setting('bounce_email', '');
+        if (!preg_match('/^[a-z0-9.-]*$/i', setting('bounce_host'))) set_setting('bounce_host', '');
+        if (!in_array(setting('bounce_secure'), ['ssl', 'tls'], true)) set_setting('bounce_secure', 'ssl');
+        set_setting('bounce_soft_limit', (string)max(1, min(10, (int)setting('bounce_soft_limit', '3'))));
+        if (setting('bounce_email') === '' && setting('bounce_verp') === '1') set_setting('bounce_verp', '0');
+    }
     // IA: la clave no se vuelve a mostrar; vacío = se queda la guardada
     if (!empty($_POST['openai_forget'])) set_setting('openai_key', '');
     elseif (trim((string)($_POST['openai_key'] ?? '')) !== '') set_setting('openai_key', trim((string)$_POST['openai_key']));
@@ -83,6 +94,13 @@ if ($a === 'selfcheck' && $isPost) {
     set_setting('exposure', json_encode(['at' => now(), 'problems' => $problems], JSON_UNESCAPED_UNICODE));
     flash($problems ? 'Se han encontrado problemas de seguridad en el servidor: revise «Seguridad del servidor».' : 'Comprobación superada: las carpetas internas no son accesibles desde Internet.', $problems ? 'err' : 'ok');
     redirect('index.php?p=settings#seguridad');
+}
+if ($a === 'bounces' && $isPost) {
+    if (!bounce_enabled()) { flash('Indique el servidor IMAP y el usuario del buzón de rebotes y guarde los ajustes.', 'err'); redirect('index.php?p=settings#rebotes'); }
+    $lines = bounce_run(true);
+    if (setting('bounce_last_error') !== '') flash('Buzón de rebotes: ' . setting('bounce_last_error'), 'err');
+    else flash('Buzón revisado: ' . preg_replace('/^[^·]*· /', '', setting('bounce_last_ok')) . '.' . (count($lines) > 1 ? ' ' . implode(' · ', array_slice($lines, 0, 8)) : ''));
+    redirect('index.php?p=settings#rebotes');
 }
 if ($a === 'test' && $isPost) {
     [$list, $bad] = test_recipients((string)($_POST['to'] ?? ''));
@@ -173,6 +191,32 @@ layout_start('Ajustes', 'settings'); ?>
       <label>Límite por hora (0 = sin límite)<input type="number" min="0" name="hourly_limit" value="<?= $s('hourly_limit', '0') ?>"></label>
     </div>
     <p class="muted">Muchos hostings compartidos limitan los envíos por hora (por ejemplo 100–500). Indique aquí ese límite para no superarlo; lo que quede en cola se enviará en las horas siguientes.</p>
+    <h3 id="rebotes">Rebotes (avisos de «no entregado»)</h3>
+    <p class="muted">El servidor SMTP acepta el correo y la aplicación lo cuenta como enviado; si luego no se puede entregar (buzón inexistente, lleno…), el aviso llega horas después al <b>remitente del sobre</b>. Con un buzón de rebotes, la tarea programada lo lee y marca esos envíos como «Fallido» y el contacto como «Rebotado» (si el error es permanente o se repite).</p>
+    <div class="row2">
+      <label>Correo para los rebotes (remitente del sobre)<input type="email" name="bounce_email" value="<?= $s('bounce_email') ?>" placeholder="rebotes@<?= e(substr(strrchr(setting('from_email') ?: '@sudominio.com', '@'), 1)) ?>"></label>
+      <label>Avisos temporales para marcar «Rebotado»<input type="number" min="1" max="10" name="bounce_soft_limit" value="<?= $s('bounce_soft_limit', '3') ?>"></label>
+    </div>
+    <p class="muted" style="margin-top:-.5rem">Vacío: los avisos siguen llegando al correo del remitente (también se pueden leer desde ahí indicando ese buzón abajo). Use una dirección del mismo dominio que el remitente para no afectar a SPF/DMARC. El «De» y el «Responder a» no cambian.</p>
+    <label class="check"><input type="checkbox" name="bounce_verp" value="1" <?= setting('bounce_verp') === '1' ? 'checked' : '' ?>> Una dirección distinta por envío (VERP)</label>
+    <p class="muted" style="margin-top:-.5rem">Por ejemplo <code>rebotes+q123-…@</code>: identifica cada aviso con seguridad, pero el servidor de correo tiene que entregar las direcciones con «+» en el buzón (compruébelo enviando un correo a <code>rebotes+prueba@…</code>). Sin VERP, los avisos se reconocen por la referencia del mensaje o por la dirección del contacto.</p>
+    <div class="row2">
+      <label>Servidor IMAP del buzón<input name="bounce_host" value="<?= $s('bounce_host') ?>" placeholder="mail.sudominio.com"></label>
+      <label>Puerto<input type="number" name="bounce_port" value="<?= $s('bounce_port', '993') ?>"></label>
+      <label>Seguridad
+        <select name="bounce_secure">
+          <option value="ssl" <?= $sel('bounce_secure', 'ssl', 'ssl') ?>>SSL/TLS (puerto 993)</option>
+          <option value="tls" <?= $sel('bounce_secure', 'tls') ?>>STARTTLS (puerto 143)</option>
+        </select></label>
+      <label>Usuario<input name="bounce_user" value="<?= $s('bounce_user') ?>" autocomplete="off"></label>
+      <label>Contraseña<input type="password" name="bounce_pass" id="bounce_pass" value="" autocomplete="new-password" placeholder="<?= setting('bounce_pass') !== '' ? 'Guardada; vacío = no cambiar' : '' ?>"></label>
+      <label>Carpeta<input name="bounce_folder" value="<?= $s('bounce_folder', 'INBOX') ?>"></label>
+    </div>
+    <?php if (bounce_enabled()): $nb = all("SELECT kind, COUNT(*) n FROM bounces WHERE at >= ? GROUP BY kind", [date('Y-m-d H:i:s', time() - 30 * 86400)]); $nb = array_column($nb, 'n', 'kind'); ?>
+      <p class="muted">Solo se lee (no se borra ni se marca nada). <?= setting('bounce_last_error') !== '' ? '<span class="badtxt">Último error: ' . e(setting('bounce_last_error')) . '</span>' : (setting('bounce_last_ok') !== '' ? 'Última revisión: ' . e(setting('bounce_last_ok')) . '.' : 'Todavía no se ha revisado.') ?>
+        Últimos 30 días: <?= (int)($nb['hard'] ?? 0) ?> permanentes, <?= (int)($nb['soft'] ?? 0) ?> temporales, <?= (int)($nb['block'] ?? 0) ?> rechazados por el destino.</p>
+      <p><button class="btn" form="bouncecheck">Revisar el buzón ahora</button></p>
+    <?php endif ?>
     <h3>Tarea programada (cron)</h3>
     <p class="muted">Para que la cola se envíe sola aunque cierre el navegador, cree en el panel del hosting una tarea cada 5 minutos con esta dirección:</p>
     <pre class="code">wget -q -O /dev/null "<?= e($cron) ?>"</pre>
@@ -201,6 +245,7 @@ layout_start('Ajustes', 'settings'); ?>
 </div>
 <p><button class="btn primary">Guardar ajustes</button></p>
 </form>
+<form method="post" action="index.php?p=settings&a=bounces" id="bouncecheck"><?= csrf_field() ?></form>
 <form method="post" action="index.php?p=settings&a=test" class="card form inlineform">
   <?= csrf_field() ?>
   <h2>Probar el envío</h2>

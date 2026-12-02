@@ -419,7 +419,7 @@ function media_usage(string $name): array
 function migrate(): void
 {
     $v = (int)setting('schema', '1');
-    if ($v >= 16) return;
+    if ($v >= 17) return;
     $try = function (string $sql) { try { db()->exec($sql); } catch (Throwable $e) { /* ya existe */ } };
     if ($v < 2) $try('ALTER TABLE emails ADD COLUMN attachments TEXT');
     // v3: tabla de campañas NPS automáticas (CREATE TABLE IF NOT EXISTS del esquema completo)
@@ -503,6 +503,10 @@ function migrate(): void
         } catch (Throwable $e) { if ($own && db()->inTransaction()) db()->rollBack(); }
     }
     set_setting('schema', '16');
+    // v17: rebotes leídos del buzón de rebotes (la tabla bounces la crea el CREATE TABLE de arriba)
+    $try('CREATE INDEX ix_bounces_queue ON bounces (queue_id)');
+    $try('CREATE INDEX ix_bounces_contact ON bounces (contact_id, at)');
+    set_setting('schema', '17');
     if ($v < 4 && function_exists('nps_bilingual_setup')) { try { nps_bilingual_setup(); } catch (Throwable $e) {} }
     try { nps_notify_setup(); } catch (Throwable $e) {}
 }

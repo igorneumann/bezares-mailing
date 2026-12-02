@@ -110,9 +110,11 @@ function build_message(array $m): array
         'From' => mime_address($m['from_name'] ?? '', $m['from_email']),
         'To' => $m['to'],
         'Subject' => mime_header(trim(preg_replace('/\s+/', ' ', $m['subject']))),
-        'Message-ID' => '<' . token(12) . '@' . $domain . '>',
+        // Con la referencia firmada del envío dentro: los avisos de no entregado suelen copiar el Message-ID (lib/bounces.php)
+        'Message-ID' => '<' . (!empty($m['ref']) ? 'm' . str_replace('-', '.', $m['ref']) . '.' : '') . token(8) . '@' . $domain . '>',
         'MIME-Version' => '1.0',
     ];
+    if (!empty($m['ref'])) $h['X-Mailing-Ref'] = $m['ref'];
     if (!empty($m['reply_to'])) $h['Reply-To'] = $m['reply_to'];
     if (!empty($m['unsub_url'])) {
         $h['List-Unsubscribe'] = '<' . $m['unsub_url'] . '>';
