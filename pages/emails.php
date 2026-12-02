@@ -27,6 +27,22 @@ if ($a === 'preview' && $email) {
     echo $r['html'];
     return;
 }
+/* ---------- Vista previa en directo: el correo tal como está en el editor, sin guardar nada (miniatura y ventana ampliada) ---------- */
+if ($a === 'livepreview' && $isPost) {
+    $pv = ($email ?: ['id' => 0, 'name' => '', 'attachments' => null]);
+    $pv['subject'] = trim((string)($_POST['subject'] ?? ''));
+    $pv['preheader'] = trim((string)($_POST['preheader'] ?? ''));
+    $pv['theme'] = isset($themes[$_POST['theme'] ?? '']) ? $_POST['theme'] : array_key_first($themes);
+    $pv['header_image'] = trim((string)($_POST['header_image'] ?? ''));
+    $pv['body'] = (string)($_POST['body'] ?? '');
+    $pv['survey_id'] = ((int)($_POST['survey_id'] ?? 0)) ?: null;
+    $pv['lang'] = lang_of($_POST['lang'] ?? 'es');
+    $r = render_email($pv, sample_contact());
+    header('Content-Type: text/html; charset=UTF-8');
+    header("Content-Security-Policy: sandbox allow-popups; script-src 'none'; frame-ancestors " . frame_ancestors());
+    echo $r['html'];
+    return;
+}
 
 /* ---------- Subida de imágenes para el editor ---------- */
 if ($a === 'upload' && $isPost) {
@@ -346,6 +362,7 @@ if ($a === 'edit') {
             <button type="button" data-add="button">Botón</button>
             <button type="button" data-add="article">Artículo</button>
             <button type="button" data-add="columns">2 columnas</button>
+            <button type="button" data-add="table">Tabla</button>
             <button type="button" data-add="divider">Separador</button>
             <button type="button" data-add="callout">Destacado</button>
             <button type="button" data-add="news">Noticia</button>
@@ -370,6 +387,13 @@ if ($a === 'edit') {
         <p class="muted">Haga clic en cualquier elemento del correo para cambiarlo en el panel de la derecha. En los temas «Newsletter» y «Moderno · Newsletter», el índice de titulares del principio se crea solo a partir de los títulos de las noticias (se ve en la vista previa). En los temas «Moderno», el logo, la fecha y las redes los pone el tema, y la imagen de cabecera es la de «Cabecera, encuesta y adjuntos». El pie con los datos de la empresa y el <b>enlace para darse de baja</b> se añade siempre automáticamente. Si hay una encuesta enlazada y no coloca <code>{{encuesta}}</code>, las notas se añaden al final del texto.</p>
       </div>
       <div class="side">
+        <?php /* Miniatura del correo con el tema, tal como está en el editor (sin guardar); al pulsarla se abre en grande */ ?>
+        <div class="card ml-thumb" data-pv-card>
+          <div class="ml-thumb-cap"><span>Vista previa con el tema</span>
+            <button type="button" class="linkbtn" data-pv-open title="Ver la vista previa en grande">Ampliar ⤢</button>
+            <button type="button" class="linkbtn" data-pv-min aria-expanded="true" title="Minimizar la miniatura">–</button></div>
+          <button type="button" class="ml-thumb-box" data-pv-open title="Ver la vista previa en grande"><iframe name="mlthumb" title="Miniatura del correo" tabindex="-1" data-pv-thumb></iframe></button>
+        </div>
         <details class="card ml-set" open>
           <summary>Ajustes del correo</summary>
           <label>Nombre interno<input name="name" value="<?= e($m['name']) ?>" required></label>
@@ -396,13 +420,14 @@ if ($a === 'edit') {
           </div>
         </details>
         <div class="card props" id="props"></div>
-        <details class="card preview" <?= $m['id'] ? '' : 'hidden' ?>>
-          <summary>Vista previa con el tema (se actualiza al guardar)</summary>
-          <?php if ($m['id']): ?><iframe src="index.php?p=emails&a=preview&id=<?= (int)$m['id'] ?>" title="Vista previa" loading="lazy"></iframe><?php endif ?>
-        </details>
       </div>
     </div>
     </form>
+    <dialog id="pvbig" class="wide ml-pv">
+      <div class="head"><h2>Vista previa</h2><div class="actions"><span class="seg"><a href="#" class="on" data-pv-size="desk">Escritorio</a><a href="#" data-pv-size="mob">Móvil</a></span><button type="button" class="btn" data-close>Cerrar</button></div></div>
+      <div class="ml-pv-frame"><iframe name="mlbig" title="Vista previa del correo con el tema"></iframe></div>
+      <p class="muted">Con los datos de un contacto de ejemplo y lo que hay ahora en el editor, sin guardar.</p>
+    </dialog>
     <dialog id="picker" class="wide">
       <div class="head"><h2 data-pick-title>Biblioteca de imágenes</h2><div class="actions"><button type="button" class="btn primary" data-pick-upload>Subir…</button><button type="button" class="btn" data-close>Cerrar</button></div></div>
       <div class="pickgrid"></div>

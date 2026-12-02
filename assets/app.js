@@ -261,6 +261,40 @@
         out.push(un);
         return ['Enlace', out];
       },
+      table: () => {
+        const cell = sel, tb = cell.closest('table'), out = [];
+        const r = cell.parentElement.rowIndex, c = cell.cellIndex;
+        const again = (rr, cc) => { sync(); const row = tb.rows[Math.min(rr, tb.rows.length - 1)]; select(row.cells[Math.min(cc, row.cells.length - 1)], 'table'); };
+        const ta = el('textarea', { rows: 4, placeholder: 'Pegue aquí las celdas copiadas de Excel, Google Sheets o Word' });
+        const fill = el('button', { type: 'button', className: 'btn small primary', textContent: 'Poner este contenido en la tabla' });
+        fill.addEventListener('click', () => {
+          const g = parseGrid(ta.value, true);
+          if (!g.length) { ta.focus(); return; }
+          commit(); fillGrid(tb, g, 0, 0, true); again(0, 0);
+        });
+        out.push(field('Pegar el contenido de la tabla', ta, 'Cada fila en una línea; las columnas separadas por tabuladores (como al copiar de Excel), punto y coma o comas. Sustituye todo lo que hay en la tabla. También puede pegar directamente en una celda: se rellena a partir de ella.'));
+        out.push(fill);
+        const mk = (text, fn, cls) => { const b = el('button', { type: 'button', className: 'btn small ' + (cls || ''), textContent: text }); b.addEventListener('click', () => { commit(); fn(); }); return b; };
+        out.push(field('Filas y columnas', el('div', { className: 'ptools' }, [
+          mk('+ Fila debajo', () => { addRow(tb, r + 1); again(r + 1, c); }),
+          mk('+ Columna a la derecha', () => { addCol(tb, c + 1); again(r, c + 1); }),
+          mk('Quitar fila', () => { if (tb.rows.length < 2) return; tb.deleteRow(r); again(r, c); }, 'danger'),
+          mk('Quitar columna', () => { if (tblCols(tb) < 2) return; [...tb.rows].forEach(x => x.cells[c] && x.deleteCell(c)); again(r, c); }, 'danger')
+        ])));
+        out.push(field('Primera fila', choice([['1', 'Encabezado (en color)'], ['0', 'Normal']], tblHead(tb) ? '1' : '0', v => {
+          setHead(tb, v === '1'); setTimeout(() => again(r, c));
+        })));
+        if (tblHead(tb)) {
+          const color = el('input', { type: 'color', value: toHex(tblBg(tb)) });
+          color.addEventListener('input', () => {
+            [...tb.rows[0].cells].forEach(x => { x.setAttribute('bgcolor', color.value); x.style.backgroundColor = color.value; x.style.borderColor = color.value; });
+            sync();
+          });
+          out.push(field('Color del encabezado', color));
+        }
+        out.push(el('h3', { textContent: 'Texto de la celda' }), ...panels.text()[1]);
+        return ['Tabla', out];
+      },
       text: () => {
         const out = [], tag = sel.tagName.toLowerCase();
         if (['p', 'h1', 'h2', 'h3', 'h4'].includes(tag)) {
@@ -319,6 +353,8 @@
       if (t.tagName === 'IMG') return select(t, 'image');
       const a = t.closest('a');
       if (a && canvas.contains(a)) return select(a, isButton(a) ? 'button' : 'link');
+      const cell = t.closest('table.mtbl td, table.mtbl th');
+      if (cell && canvas.contains(cell)) return select(cell, 'table');
       const blk = t.closest('p,h1,h2,h3,h4,li,td,div');
       if (blk && blk !== canvas && canvas.contains(blk)) return select(blk, 'text');
       select(null);
@@ -350,7 +386,7 @@
       hl.hidden = grip.hidden = false;
     };
     // ¿Se puede coger el bloque directamente? (los que no tienen texto que escribir)
-    const grabbable = (b, t) => b && (t.tagName === 'IMG' || /^(TABLE|HR)$/.test(b.tagName) || (b.tagName === 'DIV' && !b.textContent.trim()));
+    const grabbable = (b, t) => b && (t.tagName === 'IMG' || (/^(TABLE|HR)$/.test(b.tagName) && !b.classList.contains('mtbl')) || (b.tagName === 'DIV' && !b.textContent.trim()));
     // El asa está en el margen, a la izquierda del bloque: al ir hacia ella el ratón sale del bloque. Mientras siga a la
     // altura del bloque (o encima del asa) no se esconde; fuera, se esconde con un pequeño margen de tiempo.
     let hideT = 0;
@@ -449,6 +485,27 @@
       const t = e.clipboardData.getData('text/plain');
       if (!t || e.clipboardData.types.includes('Files')) return;
       e.preventDefault();
+      // Varias celdas (Excel, Google Sheets, una tabla de Word o de una web): en una celda de una tabla, la rellenan a
+      // partir de ella; en cualquier otro sitio, se crea una tabla nueva debajo del bloque
+      const h = e.clipboardData.getData('text/html');
+      let grid = h && /<table/i.test(h) ? htmlGrid(h) : [];
+      if (!grid.length && t.includes('\t')) grid = parseGrid(t);
+      if (grid.length > 1 || (grid[0] && grid[0].length > 1)) {
+        commit();
+        const s = window.getSelection(), an = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement);
+        const cell = an && an.closest('table.mtbl td, table.mtbl th');
+        if (cell && canvas.contains(cell)) {
+          const tb = cell.closest('table'), r = cell.parentElement.rowIndex, c = cell.cellIndex;
+          fillGrid(tb, grid, r, c, false); sync(); select(tb.rows[r].cells[c], 'table');
+          return;
+        }
+        const tpl = document.createElement('template');
+        tpl.innerHTML = tableHtml(grid, true);
+        const node = tpl.content.firstElementChild, after = an && canvas.contains(an) && an !== canvas ? topOf(an) : null;
+        if (after) after.after(node); else canvas.append(node);
+        sync(); select(node.rows[0].cells[0], 'table');
+        return;
+      }
       const parts = t.split(/\n{2,}/).map(p => esc(p).replace(/\n/g, '<br>'));
       document.execCommand('insertHTML', false, parts.length > 1 ? parts.map(p => '<p>' + p + '</p>').join('') : parts[0]);
       sync();
@@ -481,7 +538,82 @@
     const col = '<td class="col2" width="50%" valign="top" style="width:50%;padding:0 8px 16px;font-family:' + font + ';font-size:13px;line-height:1.5;">' +
       '<img src="' + ph(520, 520) + '" alt="" style="display:block;width:100%;height:auto;border:0;">' +
       '<p style="margin:10px 0;"><strong>Título</strong></p><p style="margin:0 0 10px;">Texto…</p>' + button('Más información >', 'https://') + '</td>';
+    /* Tabla de datos (class="mtbl"): la primera fila puede ser de encabezado (<th> con bgcolor, para Outlook) */
+    const TD_CSS = 'border:1px solid ' + LINE + ';padding:8px 10px;font-family:' + MF + ';font-size:14px;line-height:1.45;color:' + TXT + ';text-align:left;vertical-align:top;';
+    const TH_CSS = bg => 'border:1px solid ' + bg + ';padding:8px 10px;font-family:' + MF + ';font-size:14px;line-height:1.45;font-weight:700;color:#ffffff;background-color:' + bg + ';text-align:left;vertical-align:top;';
+    const cellHtml = (v, head, bg) => head ? '<th align="left" bgcolor="' + bg + '" style="' + TH_CSS(bg) + '">' + v + '</th>' : '<td style="' + TD_CSS + '">' + v + '</td>';
+    const cellText = v => esc(v).replace(/\n/g, '<br>');
+    const tableHtml = (grid, head) => {
+      const n = Math.max(1, ...grid.map(r => r.length));
+      return '<table class="mtbl" width="100%" border="0" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:6px 0 22px;"><tbody>' +
+        grid.map((r, i) => '<tr>' + Array.from({ length: n }, (_, j) => cellHtml(cellText(r[j] || ''), head && i === 0, brand)).join('') + '</tr>').join('') + '</tbody></table>';
+    };
+    // Lo copiado de Excel o Google Sheets llega con tabuladores; de un .csv, con «;» o «,». Respeta las comillas ("a;b", saltos de línea)
+    const parseGrid = (text, csv) => {
+      text = String(text || '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+      if (!text.trim()) return [];
+      const first = text.split('\n')[0];
+      const sep = first.includes('\t') || !csv ? '\t' : (first.includes(';') ? ';' : (first.includes(',') ? ',' : '\t'));
+      const rows = []; let row = [], cell = '', q = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+        else if (c === '"' && cell === '') q = true;
+        else if (c === sep) { row.push(cell); cell = ''; }
+        else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+        else cell += c;
+      }
+      row.push(cell); rows.push(row);
+      return rows.map(r => r.map(s => s.trim()));
+    };
+    // Una tabla copiada de Word o de una página web (texto de cada celda)
+    const htmlGrid = h => {
+      const t = new DOMParser().parseFromString(h, 'text/html').querySelector('table');
+      return t ? [...t.rows].map(r => [...r.cells].map(c => c.textContent.replace(/\s+/g, ' ').trim())).filter(r => r.length) : [];
+    };
+    const tblHead = tb => !!(tb.rows[0] && tb.rows[0].cells[0] && tb.rows[0].cells[0].tagName === 'TH');
+    const tblBg = tb => (tblHead(tb) && tb.rows[0].cells[0].getAttribute('bgcolor')) || brand;
+    const newCell = (head, bg) => {
+      const c = document.createElement(head ? 'th' : 'td');
+      c.setAttribute('style', head ? TH_CSS(bg) : TD_CSS);
+      if (head) { c.setAttribute('align', 'left'); c.setAttribute('bgcolor', bg); }
+      return c;
+    };
+    const tblCols = tb => Math.max(1, ...[...tb.rows].map(r => r.cells.length));
+    const addRow = (tb, at) => { // nueva fila normal en la posición at
+      const tr = tb.tBodies[0] ? tb.tBodies[0].insertRow(at) : tb.insertRow(at);
+      for (let j = 0, n = tblCols(tb); j < n; j++) tr.append(newCell(false));
+      return tr;
+    };
+    const addCol = (tb, at) => [...tb.rows].forEach((r, i) => {
+      const c = newCell(i === 0 && tblHead(tb), tblBg(tb));
+      r.insertBefore(c, r.cells[at] || null);
+    });
+    const setHead = (tb, on) => {
+      const r = tb.rows[0], bg = tblBg(tb);
+      if (!r || tblHead(tb) === on) return;
+      [...r.cells].forEach(c => { const n = newCell(on, bg); n.innerHTML = c.innerHTML; c.replaceWith(n); });
+    };
+    // Rellena desde la celda (r0, c0) y crece lo que haga falta; con r0 = c0 = 0 y replace, sustituye todo
+    const fillGrid = (tb, grid, r0, c0, replace) => {
+      if (replace) {
+        const head = tblHead(tb), bg = tblBg(tb);
+        while (tb.rows.length) tb.deleteRow(0);
+        const n = Math.max(1, ...grid.map(r => r.length));
+        grid.forEach((r, i) => {
+          const tr = tb.tBodies[0] ? tb.tBodies[0].insertRow(-1) : tb.insertRow(-1);
+          for (let j = 0; j < n; j++) { const c = newCell(head && i === 0, bg); c.innerHTML = cellText(r[j] || ''); tr.append(c); }
+        });
+        return;
+      }
+      const w = Math.max(...grid.map(r => r.length));
+      while (tb.rows.length < r0 + grid.length) addRow(tb, -1);
+      while (tblCols(tb) < c0 + w) addCol(tb, -1);
+      [...tb.rows].forEach(r => { while (r.cells.length < tblCols(tb)) r.append(newCell(false)); });
+      grid.forEach((r, i) => r.forEach((v, j) => { tb.rows[r0 + i].cells[c0 + j].innerHTML = cellText(v); }));
+    };
     const blocks = {
+      table: () => tableHtml([['Columna 1', 'Columna 2', 'Columna 3'], ['Dato', 'Dato', 'Dato'], ['Dato', 'Dato', 'Dato']], true),
       text: () => '<p>Escriba aquí el texto…</p>',
       title: () => '<h2>Título</h2>',
       image: () => '<img src="' + ph(1100, 400) + '" alt="" style="display:block;width:100%;height:auto;border:0;">',
@@ -523,7 +655,7 @@
       const after = sel && canvas.contains(sel) ? topOf(sel) : null;
       if (after) after.after(node); else canvas.append(node);
       sync();
-      const first = b.dataset.add === 'button' ? $('a', node) : (node.tagName === 'IMG' ? node : $('img', node) || node);
+      const first = b.dataset.add === 'button' ? $('a', node) : b.dataset.add === 'table' ? node.rows[0].cells[0] : (node.tagName === 'IMG' ? node : $('img', node) || node);
       pick(first); node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       if (b.dataset.add === 'image') openPicker(url => { node.src = url; sync(); select(node, 'image'); });
     }));
@@ -563,7 +695,7 @@
       const node = t.content.firstElementChild;
       if (a.at) canvas.insertBefore(node, a.at); else canvas.append(node);
       sync();
-      const first = a.b.dataset.add === 'button' ? $('a', node) : (node.tagName === 'IMG' ? node : $('img', node) || node);
+      const first = a.b.dataset.add === 'button' ? $('a', node) : a.b.dataset.add === 'table' ? node.rows[0].cells[0] : (node.tagName === 'IMG' ? node : $('img', node) || node);
       pick(first);
       if (a.b.dataset.add === 'image') openPicker(url => { node.src = url; sync(); select(node, 'image'); });
     });
@@ -651,6 +783,55 @@
     });
     ed.closest('form').addEventListener('submit', () => { if (!html) source.value = canvas.innerHTML; });
     select(null);
+  }
+
+  /* Editor de correos: miniatura de la vista previa con el tema (arriba a la derecha) y ventana ampliada.
+     Se genera con lo que hay en el editor, sin guardar: el formulario se envía a la vista previa dentro del iframe. */
+  const pvCard = document.querySelector('[data-pv-card]'), emailForm = document.getElementById('emailform');
+  if (pvCard && emailForm) {
+    const thumb = pvCard.querySelector('[data-pv-thumb]'), big = document.getElementById('pvbig');
+    const minBtn = pvCard.querySelector('[data-pv-min]'), edSrc = emailForm.querySelector('.source'), edCanvas = emailForm.querySelector('.canvas');
+    const KEY = 'ml-thumb-min';
+    const send = target => {
+      if (edSrc && edCanvas && edSrc.hidden) edSrc.value = edCanvas.innerHTML; // en modo visual, el texto está en el lienzo
+      const action = emailForm.getAttribute('action');
+      emailForm.setAttribute('action', 'index.php?p=emails&a=livepreview');
+      emailForm.setAttribute('target', target);
+      HTMLFormElement.prototype.submit.call(emailForm);
+      emailForm.setAttribute('action', action);
+      emailForm.removeAttribute('target');
+    };
+    const minimized = () => pvCard.classList.contains('min');
+    let tTimer = 0, stale = true;
+    const refresh = () => { if (minimized()) { stale = true; return; } stale = false; send(thumb.name); };
+    const later = () => { clearTimeout(tTimer); tTimer = setTimeout(refresh, 1200); };
+    const setMin = on => {
+      pvCard.classList.toggle('min', on);
+      minBtn.textContent = on ? '+' : '–';
+      minBtn.title = on ? 'Mostrar la miniatura' : 'Minimizar la miniatura';
+      minBtn.setAttribute('aria-expanded', on ? 'false' : 'true');
+      try { localStorage.setItem(KEY, on ? '1' : ''); } catch (e) {}
+      if (!on && stale) refresh();
+    };
+    // El correo se pinta a 640 px de ancho y se reduce hasta caber en la columna
+    const box = pvCard.querySelector('.ml-thumb-box');
+    const fit = () => { if (box.clientWidth) box.style.setProperty('--s', (box.clientWidth / 640).toFixed(4)); };
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(box); else fit();
+    minBtn.addEventListener('click', () => setMin(!minimized()));
+    let saved = ''; try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
+    setMin(saved === '1');
+    // Se actualiza sola al cambiar el correo (con un pequeño retraso para no recargar a cada tecla)
+    emailForm.addEventListener('input', later);
+    emailForm.addEventListener('change', later);
+    if (edCanvas) new MutationObserver(later).observe(edCanvas, { childList: true, subtree: true, characterData: true, attributes: true });
+    // Ventana grande: se genera al abrirla
+    const frame = big.querySelector('.ml-pv-frame');
+    pvCard.querySelectorAll('[data-pv-open]').forEach(b => b.addEventListener('click', () => { big.showModal(); send('mlbig'); }));
+    big.querySelectorAll('[data-pv-size]').forEach(a => a.addEventListener('click', e => {
+      e.preventDefault();
+      big.querySelectorAll('[data-pv-size]').forEach(x => x.classList.toggle('on', x === a));
+      frame.classList.toggle('mob', a.dataset.pvSize === 'mob');
+    }));
   }
 
   /* Pestaña Temas: diseñador con vista previa en directo (las opciones van en la dirección de la vista previa; no se guardan) */
