@@ -161,7 +161,10 @@ if ($a === 'test' && $isPost && $email) {
 
 /* ---------- Poner en cola ---------- */
 if ($a === 'queue' && $isPost && $email) {
-    $o = ['tag' => (string)($email['tag'] ?? ''), 'skip_sent' => !empty($_POST['skip_sent']), 'skip_answered' => !empty($_POST['skip_answered'])];
+    // Listado guardado en el correo: '' = ninguno (aún sin elegir, no se envía), '*' = todos los suscritos, otro = etiqueta
+    $sel = (string)($email['tag'] ?? '');
+    if ($sel === '') { flash('Elija primero a qué listado se envía, en «Ajustes del correo».', 'err'); redirect('index.php?p=emails&a=edit&id=' . $id); }
+    $o = ['tag' => $sel === '*' ? '' : $sel, 'skip_sent' => !empty($_POST['skip_sent']), 'skip_answered' => !empty($_POST['skip_answered'])];
     [$w, $p] = audience_sql($email, $o);
     $ids = array_column(all("SELECT c.id FROM contacts c WHERE $w ORDER BY c.id", $p), 'id');
     if (!$ids) { flash('No hay destinatarios para ese envío.', 'err'); redirect('index.php?p=emails&a=send&id=' . $id); }
@@ -327,23 +330,28 @@ if ($a === 'send' && $email) {
         </form>
         <?php
           // El listado se elige en el editor («Ajustes del correo») y aquí solo se muestra. Destinatarios según las casillas, para el aviso.
-          $tag = (string)($email['tag'] ?? '');
+          $sel = (string)($email['tag'] ?? ''); // '' = ninguno, '*' = todos los suscritos
+          $tag = $sel === '*' ? '' : $sel;
           $listName = $tag === '' ? 'Todos los suscritos' : $tag;
           $counts = [];
-          foreach (['0', '1'] as $ss) foreach ($email['survey_id'] ? ['0', '1'] : ['0'] as $sa) {
+          if ($sel !== '') foreach (['0', '1'] as $ss) foreach ($email['survey_id'] ? ['0', '1'] : ['0'] as $sa) {
               [$w, $p] = audience_sql($email, ['tag' => $tag, 'skip_sent' => $ss === '1', 'skip_answered' => $sa === '1']);
               $counts[$ss . $sa] = (int)val("SELECT COUNT(*) FROM contacts c WHERE $w", $p);
           } ?>
         <form method="post" action="index.php?p=emails&a=queue&id=<?= $id ?>" class="card form" id="sendform" data-counts="<?= e(json_encode($counts)) ?>" data-list="<?= e($listName) ?>">
           <?= csrf_field() ?><h2>2. Enviar a los contactos</h2>
+          <?php if ($sel === ''): ?>
+          <div class="flash err">Este correo todavía no tiene listado: elija a quién se envía en <a href="index.php?p=emails&a=edit&id=<?= $id ?>">«Ajustes del correo»</a>.</div>
+          <?php else: ?>
           <p>Listado: <b><?= $tag === '' ? 'Todos los suscritos' : 'Etiqueta «' . e($tag) . '»' ?></b> <span class="muted">(<?= $tag === '' ? $all : (int)($tags[$tag] ?? 0) ?> contactos)</span>
             · <a href="index.php?p=emails&a=edit&id=<?= $id ?>">Cambiar en «Ajustes del correo»</a></p>
+          <?php endif ?>
           <?php if ($tag !== '' && !isset($tags[$tag])): ?><div class="flash err">Ningún contacto tiene la etiqueta «<?= e($tag) ?>». Elija otro listado en «Ajustes del correo».</div><?php endif ?>
           <label class="check"><input type="checkbox" name="skip_sent" checked> No reenviar a quien ya recibió este correo</label>
           <?php if ($email['survey_id']): ?><label class="check"><input type="checkbox" name="skip_answered" checked> Excluir a quien ya respondió la encuesta</label><?php endif ?>
           <?php if ($att = email_attachments($email)): ?><p class="muted">Adjuntos: <b><?= e(implode(', ', $att)) ?></b> (<?= media_size(array_sum(array_map(fn($n) => filesize(media_dir() . '/' . $n), $att))) ?>).</p><?php endif ?>
           <p class="muted">Los contactos dados de baja nunca reciben correos. Al enviar a una etiqueta, se excluye a quien se dio de baja de ella y el enlace de baja del correo da de baja <b>solo de esa etiqueta</b>; al enviar a «Todos los suscritos», el enlace da de baja de todo.<?php $nOff = (int)val("SELECT COUNT(*) FROM contacts WHERE status = 'subscribed' AND unsub_tags <> ''"); if ($nOff): ?> <?= $nOff ?> contacto(s) se han dado de baja de algún listado: sí recibirán un envío a «Todos los suscritos».<?php endif ?></p>
-          <button class="btn primary" <?= $ready ? '' : 'disabled' ?>>Enviar ahora</button>
+          <button class="btn primary" <?= $ready && $sel !== '' ? '' : 'disabled' ?>>Enviar ahora</button>
         </form>
         <dialog id="sendconfirm">
           <h2>¿Enviar el correo?</h2>
@@ -449,8 +457,9 @@ if ($a === 'edit') {
             <label>Idioma del correo<select name="lang"><option value="es">Español</option><option value="en" <?= ($m['lang'] ?? 'es') === 'en' ? 'selected' : '' ?>>English</option></select></label>
           </div>
           <?php $mtag = (string)($m['tag'] ?? ''); $tags = all_tags(); ?>
-          <label>Listado (a quién se envía)<select name="tag"><option value="">Todos los suscritos (<?= (int)val("SELECT COUNT(*) FROM contacts WHERE status = 'subscribed'") ?>)</option>
-            <?php if ($mtag !== '' && !isset($tags[$mtag])): ?><option value="<?= e($mtag) ?>" selected>Etiqueta: <?= e($mtag) ?> (0, ya no existe)</option><?php endif ?>
+          <label>Listado (a quién se envía)<select name="tag"><option value="">— Ninguno (elija un listado) —</option>
+            <option value="*" <?= $mtag === '*' ? 'selected' : '' ?>>Todos los suscritos (<?= (int)val("SELECT COUNT(*) FROM contacts WHERE status = 'subscribed'") ?>)</option>
+            <?php if ($mtag !== '' && $mtag !== '*' && !isset($tags[$mtag])): ?><option value="<?= e($mtag) ?>" selected>Etiqueta: <?= e($mtag) ?> (0, ya no existe)</option><?php endif ?>
             <?php foreach ($tags as $t => $n): ?><option value="<?= e($t) ?>" <?= $mtag === (string)$t ? 'selected' : '' ?>>Etiqueta: <?= e($t) ?> (<?= $n ?>)</option><?php endforeach ?>
           </select></label>
         </details>

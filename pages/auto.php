@@ -84,7 +84,7 @@ if ($a === 'newsletter' && $isPost) {
         ]);
         $tag = mb_strtolower(trim((string)($_POST['tag'] ?? '')));
         q('UPDATE emails SET tag = ? WHERE id = ?', [$tag, $id]);
-        flash("Newsletter generada con $n entrada(s). Revísela y pulse «Guardar y enviar…»: el listado " . ($tag !== '' ? "«{$tag}»" : 'de todos los suscritos') . ' ya está elegido en «Ajustes del correo».');
+        flash("Newsletter generada con $n entrada(s). Revísela y pulse «Guardar y enviar…»" . ($tag === '' ? ': antes, elija el listado en «Ajustes del correo».' : ': el listado ' . ($tag === '*' ? 'de todos los suscritos' : "«{$tag}»") . ' ya está elegido en «Ajustes del correo».'));
         foreach ($warn as $w) flash($w, 'err');
         redirect('index.php?p=emails&a=edit&id=' . $id);
     } catch (Throwable $e) {
@@ -194,7 +194,7 @@ layout_start('Automatización', 'auto'); ?>
     <div class="row2">
       <label>Número de entradas<input type="number" name="count" min="1" max="20" value="<?= e(setting('wp_count') ?: '4') ?>" required></label>
       <label>Listado al que se enviará
-        <select name="tag"><option value="">Todos los suscritos</option><?php foreach ($tags as $t => $n): ?><option value="<?= e($t) ?>">Etiqueta: <?= e($t) ?> (<?= $n ?>)</option><?php endforeach ?></select></label>
+        <select name="tag"><option value="">— Ninguno (elegirlo después) —</option><option value="*">Todos los suscritos</option><?php foreach ($tags as $t => $n): ?><option value="<?= e($t) ?>">Etiqueta: <?= e($t) ?> (<?= $n ?>)</option><?php endforeach ?></select></label>
     </div>
     <div class="row2">
       <label>Asunto del correo<input name="subject" value="<?= e(setting('wp_subject') ?: 'Latest news from Bezares SA') ?>"></label>
