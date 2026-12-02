@@ -115,7 +115,7 @@ La pestaña **Estadísticas** muestra, para un periodo (7/30/90 días, 12 meses,
 etiqueta (el listado al que se envió) o todas: enviados, fallidos, abiertos, clics, respuestas a la encuesta,
 conversiones (clic en algún enlace o respuesta a la encuesta) y bajas desde el correo; la evolución por día o por mes;
 el desglose por etiqueta y por correo, y los enlaces más pulsados. Se puede exportar a CSV o Excel.
-Por defecto muestra el mes pasado comparado con el anterior; se puede comparar con el periodo anterior, el mismo
+Por defecto muestra este mes (hasta hoy) comparado con el anterior; se puede comparar con el periodo anterior, el mismo
 periodo del año anterior, unas fechas a elegir o no comparar. Cada cifra indica su variación (en % para los recuentos
 y en puntos porcentuales para las tasas).
 

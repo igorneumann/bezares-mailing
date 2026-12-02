@@ -8,7 +8,7 @@
 
 $periods = ['lastmonth' => 'Mes pasado', 'thismonth' => 'Este mes', '7' => 'Últimos 7 días', '30' => 'Últimos 30 días', '90' => 'Últimos 90 días',
     '365' => 'Últimos 12 meses', 'ytd' => 'Este año', 'all' => 'Todo', 'custom' => 'Personalizado'];
-$period = isset($periods[$_GET['period'] ?? '']) ? (string)$_GET['period'] : 'lastmonth';
+$period = isset($periods[$_GET['period'] ?? '']) ? (string)$_GET['period'] : 'thismonth';
 $today = date('Y-m-d');
 $valid = fn($d) => is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && strtotime($d) ? $d : '';
 if ($period === 'custom') {
@@ -24,7 +24,7 @@ elseif ($period === 'all') {
 } else { $from = date('Y-m-d', strtotime('-' . ((int)$period - 1) . ' days')); $to = $today; }
 $fromTs = $from . ' 00:00:00'; $toTs = $to . ' 23:59:59';
 
-/* Periodo de comparación: el anterior equivalente (por defecto: el mes anterior al mes pasado), el mismo del año
+/* Periodo de comparación: el anterior equivalente (por defecto: el mes anterior a este), el mismo del año
    anterior, unas fechas a elegir o ninguno. */
 $compares = ['prev' => 'Periodo anterior', 'year' => 'Mismo periodo del año anterior', 'custom' => 'Fechas a elegir', 'none' => 'Sin comparar'];
 $compare = isset($compares[$_GET['compare'] ?? '']) ? (string)$_GET['compare'] : 'prev';
