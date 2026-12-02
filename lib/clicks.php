@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/opens.php';
+
 /* Clics de robots. Los antivirus de correo de muchas empresas (Microsoft Defender / Safe Links, Proofpoint, Mimecast,
    Barracuda…) abren todos los enlaces de cada correo al recibirlo para revisarlos, y las vistas previas de enlaces
    (Teams, Slack, Outlook) también los piden. Esos «clics» se guardan, pero no cuentan en las estadísticas.
@@ -106,12 +108,15 @@ function click_recount(int $qid): void
     // opened_at no se toca: las estadísticas ya dan por abierto el correo con clicked_at, y así un clic que luego
     // resulta ser de un robot no deja marcada una apertura
     q('UPDATE queue SET clicks = ?, clicked_at = ? WHERE id = ?', [$clicks, $first, $qid]);
+    // El enlace trampa también descarta las aperturas de esos minutos
+    open_recount($qid);
 }
 
-/** Recalcula los correos con clics desde $since (todos si es ''). Devuelve cuántos correos ha revisado. */
+/** Recalcula los correos con clics o aperturas desde $since (todos si es ''). Devuelve cuántos correos ha revisado. */
 function click_recount_since(string $since = ''): int
 {
-    $ids = $since === '' ? all('SELECT DISTINCT queue_id FROM clicks') : all('SELECT DISTINCT queue_id FROM clicks WHERE at >= ?', [$since]);
+    $ids = $since === '' ? all('SELECT queue_id FROM clicks UNION SELECT queue_id FROM opens')
+        : all('SELECT queue_id FROM clicks WHERE at >= ? UNION SELECT queue_id FROM opens WHERE at >= ?', [$since, $since]);
     foreach ($ids as $r) click_recount((int)$r['queue_id']);
     return count($ids);
 }

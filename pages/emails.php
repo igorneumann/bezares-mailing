@@ -99,6 +99,7 @@ if ($a === 'save' && $isPost) {
 }
 if ($a === 'delete' && $isPost && $email) {
     q('DELETE FROM emails WHERE id = ?', [$id]);
+    q('DELETE FROM opens WHERE queue_id IN (SELECT id FROM queue WHERE email_id = ?)', [$id]);
     q('DELETE FROM queue WHERE email_id = ?', [$id]);
     q('DELETE FROM sends WHERE email_id = ?', [$id]);
     flash('Correo eliminado.');
@@ -200,7 +201,7 @@ if ($a === 'progress') {
 /* ---------- Estadísticas del correo: quién lo ha recibido y quién lo ha abierto ---------- */
 if (($a === 'stats' || $a === 'statsexport') && $email) {
     $QS = ['sent' => 'Enviado', 'failed' => 'Fallido', 'pending' => 'En cola', 'sending' => 'En cola', 'skipped' => 'Omitido'];
-    $all = all("SELECT q.id, q.status, q.error, q.sent_at, q.opened_at, q.clicked_at, q.clicks, q.send_id, c.email, c.nombre, c.apellidos, c.empresa, c.status cstatus, c.unsub_tags, s.tag stag
+    $all = all("SELECT q.id, q.status, q.error, q.sent_at, q.opened_at, q.clicked_at, q.clicks, q.send_id, (SELECT COUNT(*) FROM opens o WHERE o.queue_id = q.id) nopens, c.email, c.nombre, c.apellidos, c.empresa, c.status cstatus, c.unsub_tags, s.tag stag
         FROM queue q LEFT JOIN contacts c ON c.id = q.contact_id LEFT JOIN sends s ON s.id = q.send_id WHERE q.email_id = ? ORDER BY q.id DESC", [$id]);
     $answered = [];
     if ($email['survey_id']) foreach (all('SELECT email, MIN(created_at) d FROM responses WHERE survey_id = ? GROUP BY email', [$email['survey_id']]) as $r) $answered[$r['email']] = $r['d'];
@@ -290,7 +291,7 @@ if (($a === 'stats' || $a === 'statsexport') && $email) {
               <?php elseif ($r['status'] === 'skipped'): ?><span class="pill">Omitido</span> <span class="muted"><?= e($r['error']) ?></span>
               <?php else: ?><span class="pill pending">En cola</span><?php endif ?></td>
           <td><?php if ($r['opened']): ?><span class="pill subscribed">✓ Abierto</span> <span class="muted nowrap"><?= fecha($r['opened_at']) ?></span>
-              <?php elseif ($r['status'] === 'sent'): ?><span class="pill">Sin abrir</span><?php else: ?><span class="muted">—</span><?php endif ?></td>
+              <?php elseif ($r['status'] === 'sent'): ?><span class="pill">Sin abrir</span><?php if ($r['nopens']): ?> <span class="muted nowrap" title="Las imágenes las cargó un robot (descarga automática de Apple Mail o un antivirus de correo), no una persona">· solo robot</span><?php endif ?><?php else: ?><span class="muted">—</span><?php endif ?></td>
           <?php if ($email['survey_id']): ?><td><?= $r['answered'] ? '<span class="pill subscribed">✓ Respondió</span> <span class="muted nowrap">' . fecha($r['answered']) . '</span>' : '<span class="muted">—</span>' ?></td><?php endif ?>
         </tr>
       <?php endforeach ?>

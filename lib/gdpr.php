@@ -84,7 +84,9 @@ function gdpr_export(string $email): array
             'enviado' => $q['sent_at'], 'abierto' => $q['opened_at'], 'primer_clic' => $q['clicked_at'], 'clics' => (int)$q['clicks'],
             'baja_desde_este_correo' => $q['unsub_at'],
             'enlaces_pulsados' => array_map(fn($k) => ['url' => $k['url'], 'fecha' => $k['at'], 'navegador' => $k['ua'], 'ip_abreviada' => $k['ip'],
-                'cuenta' => (int)$k['bot'] === 0], all('SELECT url, at, ua, ip, bot FROM clicks WHERE queue_id = ? ORDER BY id', [$q['id']]))], $queue);
+                'cuenta' => (int)$k['bot'] === 0], all('SELECT url, at, ua, ip, bot FROM clicks WHERE queue_id = ? ORDER BY id', [$q['id']])),
+            'aperturas' => array_map(fn($k) => ['fecha' => $k['at'], 'navegador' => $k['ua'], 'ip_abreviada' => $k['ip'],
+                'cuenta' => (int)$k['bot'] === 0], all('SELECT at, ua, ip, bot FROM opens WHERE queue_id = ? ORDER BY id', [$q['id']]))], $queue);
     } else {
         $out['contacto'] = null;
     }
@@ -129,13 +131,14 @@ function gdpr_delete_responses(array $ids): int
     }
     return $n;
 }
-/** Borra filas de la cola (historial de envío por destinatario) con sus clics. */
+/** Borra filas de la cola (historial de envío por destinatario) con sus clics y aperturas. */
 function gdpr_delete_queue(array $ids): int
 {
     $n = 0;
     foreach (array_chunk(array_map('intval', $ids), 500) as $chunk) {
         $in = implode(',', $chunk);
         q("DELETE FROM clicks WHERE queue_id IN ($in)");
+        q("DELETE FROM opens WHERE queue_id IN ($in)");
         $n += q("DELETE FROM queue WHERE id IN ($in)")->rowCount();
     }
     return $n;

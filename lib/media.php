@@ -482,14 +482,23 @@ function migrate(): void
     // v14: el listado (etiqueta) al que va cada correo se elige en el editor, en «Ajustes del correo», y se guarda con él
     $try("ALTER TABLE emails ADD COLUMN tag VARCHAR(190) NOT NULL DEFAULT ''");
     set_setting('schema', '14');
-    // v15: clics de robots. Cada clic guarda el navegador, la IP abreviada y si lo hizo una persona (bot = 0); los
-    // clics anteriores se vuelven a clasificar con su hora (enlace trampa y navegador solo hay en los nuevos)
+    // v15: clics y aperturas de robots. Cada clic guarda el navegador, la IP abreviada y si lo hizo una persona (bot = 0);
+    // las visitas al píxel, igual en la tabla opens (la crea el CREATE TABLE de arriba). Las aperturas anteriores pasan a
+    // opens (salvo las que puso un clic) y todo se vuelve a clasificar con su hora (enlace trampa y navegador solo hay
+    // en los nuevos)
     $try('ALTER TABLE clicks ADD COLUMN ua VARCHAR(255)');
     $try('ALTER TABLE clicks ADD COLUMN ip VARCHAR(45)');
     $try('ALTER TABLE clicks ADD COLUMN bot INT NOT NULL DEFAULT 0');
+    $try('CREATE INDEX ix_opens_queue ON opens (queue_id)');
     if ($v < 15) {
-        require_once __DIR__ . '/clicks.php';
-        try { click_recount_since(); } catch (Throwable $e) {}
+        require_once __DIR__ . '/opens.php';
+        $own = false;
+        try {
+            $own = !db()->inTransaction() && db()->beginTransaction();
+            open_import_legacy();
+            click_recount_since();
+            if ($own) db()->commit();
+        } catch (Throwable $e) { if ($own && db()->inTransaction()) db()->rollBack(); }
     }
     set_setting('schema', '15');
     if ($v < 4 && function_exists('nps_bilingual_setup')) { try { nps_bilingual_setup(); } catch (Throwable $e) {} }

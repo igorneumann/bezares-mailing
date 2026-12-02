@@ -150,6 +150,10 @@ $dropped = ['bots' => 0, 'repeats' => 0];
 foreach (all("SELECT c.bot, COUNT(*) n FROM clicks c JOIN queue q ON q.id = c.queue_id JOIN sends s ON s.id = q.send_id
     WHERE c.bot <> 0 AND c.at BETWEEN ? AND ?$LW GROUP BY c.bot", $LP) as $r) $dropped[(int)$r['bot'] === 2 ? 'repeats' : 'bots'] += (int)$r['n'];
 $clickSince = (string)val('SELECT MIN(at) FROM clicks');
+// Correos que solo «abrió» un robot (descarga automática de Apple Mail, antivirus): no cuentan como abiertos
+$fo = one("SELECT COUNT(*) n, SUM(CASE WHEN EXISTS (SELECT 1 FROM opens o WHERE o.queue_id = q.id AND o.bot = 2) THEN 1 ELSE 0 END) apple
+    $FROM AND q.status = 'sent' AND q.opened_at IS NULL AND q.clicked_at IS NULL AND EXISTS (SELECT 1 FROM opens o WHERE o.queue_id = q.id)", $P);
+$fakeOpen = ['n' => (int)($fo['n'] ?? 0), 'apple' => (int)($fo['apple'] ?? 0)];
 $pending = (int)val("SELECT COUNT(*) FROM queue WHERE status IN ('pending','sending')");
 
 /* ---------- Exportar ---------- */
@@ -336,7 +340,8 @@ layout_start('Estadísticas', 'stats'); ?>
 </div>
 
 <p class="muted small-note">
-  <b>Abiertos</b> cuenta a quien cargó las imágenes del correo o hizo clic en él: algunos programas de correo bloquean las imágenes y otros (Apple Mail) las cargan solos, así que la apertura es orientativa.
+  <b>Abiertos</b> cuenta a quien cargó las imágenes del correo o hizo clic en él. No cuentan las descargas automáticas: Apple Mail carga las imágenes de cada correo al recibirlo, se lea o no, y algunos antivirus de empresa también (se detectan por la red de Apple, el navegador, la descarga en el primer minuto tras el envío o junto al enlace invisible). Como hay programas que bloquean las imágenes, la apertura es orientativa.
+  <?php if ($fakeOpen['n']): ?>En este periodo <?= number_format($fakeOpen['n'], 0, ',', '.') ?> correo(s) solo los «abrió» un robot<?= $fakeOpen['apple'] ? ' (' . number_format($fakeOpen['apple'], 0, ',', '.') . ' de ellos, Apple Mail)' : '' ?>.<?php endif ?>
   <b>Conversiones</b> son los envíos en los que se hizo clic en algún enlace o se respondió la encuesta del correo.
   <?php if ($clickSince !== ''): ?>Los clics se registran desde el <?= $fmt($clickSince) ?>.<?php else: ?>Los clics se registran en los correos enviados a partir de esta versión; los envíos anteriores solo tienen aperturas y respuestas.<?php endif ?>
   Los antivirus de correo de muchas empresas abren todos los enlaces para revisarlos: esos clics no cuentan (se detectan con un enlace invisible, por el navegador y por pulsar varios enlaces en pocos segundos), y el mismo enlace repetido antes de 5 minutos cuenta una vez.
