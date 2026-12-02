@@ -603,17 +603,7 @@ body:has(.blk-ghost){cursor:grabbing;user-select:none}
 /* Pantallas grandes (p. ej. 2560×1440): el contenido aprovecha el ancho y se centra en el espacio libre. La letra y la barra
    lateral mantienen el mismo tamaño que en las demás aplicaciones (Social, Chat, Welcome). */
 @media (min-width:1500px){main.app{max-width:1760px;margin:0 auto;padding:32px 40px 70px}}
-/* Editor de correos: miniatura de la vista previa (arriba en la columna derecha, se puede minimizar) y ventana ampliada */
-.ml-thumb{padding:0;overflow:hidden;flex:none}
-.ml-thumb-cap{display:flex;align-items:center;gap:.6rem;padding:.75rem 1rem;font-weight:600;font-size:.95rem;cursor:pointer;user-select:none}
-.ml-thumb-cap>span{flex:1}.ml-thumb-cap .linkbtn{text-decoration:none;color:var(--brand);font-size:.85rem;font-weight:500;padding:0 .2rem}
-.ml-thumb-cap [data-pv-min]{display:flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;color:inherit}
-.ml-thumb-cap [data-pv-min]::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-135deg);opacity:.55;transition:transform .15s;margin-top:4px}
-.ml-thumb.min [data-pv-min]::after{transform:rotate(45deg);margin-top:-4px}
-.ml-thumb-box{display:block;position:relative;width:100%;height:280px;overflow:hidden;padding:0;border:0;border-top:1px solid var(--line);background:#f3f5f7;cursor:zoom-in}
-.ml-thumb-box iframe{position:absolute;top:0;left:0;width:640px;height:calc(280px / var(--s,.5));border:0;transform:scale(var(--s,.5));transform-origin:0 0;pointer-events:none}
-.ml-thumb-box::after{content:"";position:absolute;left:0;right:0;bottom:0;height:40px;background:linear-gradient(rgba(243,245,247,0),#f3f5f7)}
-.ml-thumb.min .ml-thumb-box,.ml-thumb.min [data-pv-open]{display:none}
+/* Editor de correos: ventana de la vista previa (botón «Vista previa» junto a «Guardar») */
 dialog.ml-pv{width:min(760px,96vw);padding:1rem 1.2rem}dialog.ml-pv .head{margin-bottom:.6rem}dialog.ml-pv h2{margin:0}dialog.ml-pv p{margin:.5rem 0 0}
 .ml-pv-frame{background:#f3f5f7;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .ml-pv-frame iframe{display:block;width:100%;height:calc(100vh - 190px);min-height:400px;border:0;margin:0 auto;background:#fff}

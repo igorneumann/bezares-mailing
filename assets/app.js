@@ -815,52 +815,27 @@
     select(null);
   }
 
-  /* Editor de correos: miniatura de la vista previa con el tema (arriba a la derecha) y ventana ampliada.
-     Se genera con lo que hay en el editor, sin guardar. */
-  const pvCard = document.querySelector('[data-pv-card]'), emailForm = document.getElementById('emailform');
-  if (pvCard && emailForm) {
-    const thumb = pvCard.querySelector('[data-pv-thumb]'), big = document.getElementById('pvbig');
-    const minBtn = pvCard.querySelector('[data-pv-min]'), edSrc = emailForm.querySelector('.source'), edCanvas = emailForm.querySelector('.canvas');
-    const KEY = 'ml-thumb-min';
-    // Se pide con fetch y se pone en el iframe con srcdoc: el iframe está aislado (sandbox, sin scripts) y no parpadea
-    const seq = {};
-    const send = frame => {
+  /* Editor de correos: botón «Vista previa» junto a «Guardar». Abre una ventana grande con el correo y el tema, generada
+     al abrirla con lo que hay en el editor (sin guardar). */
+  const pvBig = document.getElementById('pvbig'), emailForm = document.getElementById('emailform');
+  if (pvBig && emailForm) {
+    const edSrc = emailForm.querySelector('.source'), edCanvas = emailForm.querySelector('.canvas');
+    const frame = pvBig.querySelector('.ml-pv-frame'), bigFrame = frame.querySelector('iframe');
+    let seq = 0;
+    // Se pide con fetch y se pone en el iframe con srcdoc: el iframe está aislado (sandbox, sin scripts)
+    const send = () => {
       if (edSrc && edCanvas && edSrc.hidden) edSrc.value = edCanvas.innerHTML; // en modo visual, el texto está en el lienzo
-      const n = seq[frame.name] = (seq[frame.name] || 0) + 1;
+      const n = ++seq;
+      bigFrame.srcdoc = '';
       fetch('index.php?p=emails&a=livepreview', { method: 'POST', body: new FormData(emailForm), credentials: 'same-origin' })
         .then(r => r.ok && !r.redirected ? r.text() : Promise.reject(r.status)) // redirigida: sesión caducada o demo
-        .then(h => { if (seq[frame.name] === n) frame.srcdoc = h; })
-        .catch(() => { if (seq[frame.name] === n) frame.srcdoc = '<p style="font:14px sans-serif;color:#667085;padding:1rem">No se pudo generar la vista previa.</p>'; });
+        .then(h => { if (seq === n) bigFrame.srcdoc = h; })
+        .catch(() => { if (seq === n) bigFrame.srcdoc = '<p style="font:14px sans-serif;color:#667085;padding:1rem">No se pudo generar la vista previa.</p>'; });
     };
-    const minimized = () => pvCard.classList.contains('min');
-    let tTimer = 0, stale = true;
-    const refresh = () => { if (minimized()) { stale = true; return; } stale = false; send(thumb); };
-    const later = () => { clearTimeout(tTimer); tTimer = setTimeout(refresh, 1200); };
-    const setMin = on => {
-      pvCard.classList.toggle('min', on);
-      minBtn.title = on ? 'Mostrar la miniatura' : 'Minimizar la miniatura';
-      minBtn.setAttribute('aria-expanded', on ? 'false' : 'true'); minBtn.setAttribute('aria-label', minBtn.title);
-      try { localStorage.setItem(KEY, on ? '1' : ''); } catch (e) {}
-      if (!on && stale) refresh();
-    };
-    // El correo se pinta a 640 px de ancho y se reduce hasta caber en la columna
-    const box = pvCard.querySelector('.ml-thumb-box');
-    const fit = () => { if (box.clientWidth) box.style.setProperty('--s', (box.clientWidth / 640).toFixed(4)); };
-    if (window.ResizeObserver) new ResizeObserver(fit).observe(box); else fit();
-    // Como las otras tarjetas plegables: se minimiza o despliega con la flecha o pulsando el título
-    pvCard.querySelector('.ml-thumb-cap').addEventListener('click', e => { if (!e.target.closest('[data-pv-open]')) setMin(!minimized()); });
-    let saved = ''; try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
-    setMin(saved === '1');
-    // Se actualiza sola al cambiar el correo (con un pequeño retraso para no recargar a cada tecla)
-    emailForm.addEventListener('input', later);
-    emailForm.addEventListener('change', later);
-    if (edCanvas) new MutationObserver(later).observe(edCanvas, { childList: true, subtree: true, characterData: true, attributes: true });
-    // Ventana grande: se genera al abrirla
-    const frame = big.querySelector('.ml-pv-frame'), bigFrame = frame.querySelector('iframe');
-    pvCard.querySelectorAll('[data-pv-open]').forEach(b => b.addEventListener('click', () => { big.showModal(); send(bigFrame); }));
-    big.querySelectorAll('[data-pv-size]').forEach(a => a.addEventListener('click', e => {
+    document.querySelectorAll('[data-pv-open]').forEach(b => b.addEventListener('click', () => { pvBig.showModal(); send(); }));
+    pvBig.querySelectorAll('[data-pv-size]').forEach(a => a.addEventListener('click', e => {
       e.preventDefault();
-      big.querySelectorAll('[data-pv-size]').forEach(x => x.classList.toggle('on', x === a));
+      pvBig.querySelectorAll('[data-pv-size]').forEach(x => x.classList.toggle('on', x === a));
       frame.classList.toggle('mob', a.dataset.pvSize === 'mob');
     }));
   }

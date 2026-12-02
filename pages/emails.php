@@ -341,6 +341,7 @@ if ($a === 'edit') {
     <div class="head"><h1><?= $m['id'] ? 'Editar correo' : 'Nuevo correo' ?></h1>
       <div class="actions">
         <button class="btn primary">Guardar</button>
+        <button type="button" class="btn" data-pv-open title="Ver el correo con el tema, tal como está ahora (sin guardar)">Vista previa</button>
         <button class="btn" name="next" value="send">Guardar y enviar…</button>
         <?php if ($m['id'] && val('SELECT COUNT(*) FROM sends WHERE email_id = ?', [(int)$m['id']])): ?><a class="btn" href="index.php?p=emails&a=stats&id=<?= (int)$m['id'] ?>">Estadísticas</a><?php endif ?>
         <a class="btn" href="index.php?p=emails">Volver</a>
@@ -387,13 +388,6 @@ if ($a === 'edit') {
         <p class="muted">Haga clic en cualquier elemento del correo para cambiarlo en el panel de la derecha. En los temas «Newsletter» y «Moderno · Newsletter», el índice de titulares del principio se crea solo a partir de los títulos de las noticias (se ve en la vista previa). En los temas «Moderno», el logo, la fecha y las redes los pone el tema, y la imagen de cabecera es la de «Cabecera, encuesta y adjuntos». El pie con los datos de la empresa y el <b>enlace para darse de baja</b> se añade siempre automáticamente. Si hay una encuesta enlazada y no coloca <code>{{encuesta}}</code>, las notas se añaden al final del texto.</p>
       </div>
       <div class="side">
-        <?php /* Miniatura del correo con el tema, tal como está en el editor (sin guardar); al pulsarla se abre en grande */ ?>
-        <div class="card ml-thumb" data-pv-card>
-          <div class="ml-thumb-cap"><span>Vista previa con el tema</span>
-            <button type="button" class="linkbtn" data-pv-open title="Ver la vista previa en grande">Ampliar ⤢</button>
-            <button type="button" class="linkbtn" data-pv-min aria-expanded="true" aria-label="Minimizar la miniatura" title="Minimizar la miniatura"></button></div>
-          <button type="button" class="ml-thumb-box" data-pv-open title="Ver la vista previa en grande"><iframe name="mlthumb" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Miniatura del correo" tabindex="-1" data-pv-thumb></iframe></button>
-        </div>
         <details class="card ml-set" open>
           <summary>Ajustes del correo</summary>
           <label>Nombre interno<input name="name" value="<?= e($m['name']) ?>" required></label>
