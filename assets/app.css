@@ -186,8 +186,6 @@ tr.dim td{opacity:.55}tr.dim td:last-child{opacity:1}
 .selmark::before{content:attr(data-label);position:absolute;top:-1.35rem;left:-2px;background:var(--sky);color:#fff;font-size:.72rem;padding:.05rem .45rem;border-radius:3px 3px 0 0;white-space:nowrap}
 .side{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;display:flex;flex-direction:column;gap:1rem}
 .side .card{margin:0}
-.side .props{scroll-margin-top:16px}
-@media (max-width:900px){.side .props{scroll-margin-top:80px}}
 .props h2{margin:0;font-size:1.05rem;color:var(--brand)}.phead{display:flex;justify-content:space-between;align-items:center;margin-bottom:.8rem}
 .pf{display:block;font-size:.85rem;font-weight:500;color:#3c4c57;margin-bottom:.85rem}
 .pf input:not([type=color]){display:block;width:100%;margin-top:.25rem;font-weight:400}.pf input[type=color]{display:block;margin-top:.25rem;width:70px;height:36px;padding:2px}

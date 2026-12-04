@@ -385,13 +385,13 @@
       if (blk && blk !== canvas && canvas.contains(blk)) return select(blk, 'text');
       select(null);
     };
-    // Al elegir otro elemento, el panel lateral se desplaza hasta «Opciones del elemento»: en escritorio dentro de la
-    // columna lateral (que tiene su propia barra de desplazamiento), en móvil la página, porque el panel queda debajo
+    // Al elegir otro elemento, en escritorio la columna lateral (que tiene su propia barra de desplazamiento) se desplaza
+    // hasta «Opciones del elemento». En móvil no se mueve nada: la columna no tiene barra propia y el panel queda debajo
     const side = panel.closest('.side');
     const showProps = () => {
       if (side && side.scrollHeight > side.clientHeight + 1 && getComputedStyle(side).overflowY !== 'visible') {
         side.scrollTo({ top: side.scrollTop + panel.getBoundingClientRect().top - side.getBoundingClientRect().top, behavior: 'smooth' });
-      } else panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }
     };
     canvas.addEventListener('click', e => {
       e.preventDefault(); commit();
