@@ -396,12 +396,12 @@
     /* Arrastrar y soltar bloques. Al pasar el ratón, el bloque se marca y sale un asa ⠿ a su izquierda; los bloques
        sin texto que escribir (imágenes, botones, separadores, tablas) se cogen también directamente. Mientras se arrastra,
        una copia sigue al ratón y una línea marca dónde cae. Todo eso va fuera del correo: no se guarda en su HTML. */
-    const grip = el('button', { type: 'button', className: 'blk-grip', title: 'Arrastrar para mover el bloque', textContent: '⠿' });
+    const grip = el('button', { type: 'button', className: 'blk-grip', title: 'Arrastrar para mover el bloque · clic derecho: más acciones', textContent: '⠿' });
     grip.setAttribute('aria-label', 'Arrastrar para mover el bloque');
     const hl = el('div', { className: 'blk-hl' }), drop = el('div', { className: 'blk-drop' });
     grip.hidden = hl.hidden = drop.hidden = true;
     wrap.append(hl, grip, drop);
-    let hover = null, drag = null, before = undefined, ghost = null, pend = null;
+    let hover = null, drag = null, before = undefined, ghost = null, pend = null, menu = null;
     const box = (n, pad) => { const r = n.getBoundingClientRect(), w = wrap.getBoundingClientRect(), z = zf(); return { left: (r.left - w.left) / z - pad, top: (r.top - w.top) / z - pad, width: r.width / z + pad * 2, height: r.height / z + pad * 2 }; };
     const showGrip = b => {
       hover = b && b.parentNode === canvas && !html ? b : null;
@@ -417,7 +417,7 @@
     // altura del bloque (o encima del asa) no se esconde; fuera, se esconde con un pequeño margen de tiempo.
     let hideT = 0;
     const track = e => {
-      if (drag) return;
+      if (drag || menu) return;
       const b = e.target === grip || grip.contains(e.target) ? hover : (canvas.contains(e.target) ? topOf(e.target) : null);
       if (b && b !== canvas) { clearTimeout(hideT); if (b !== hover || grip.hidden) showGrip(b); return; }
       if (hover) {
@@ -425,10 +425,10 @@
         if (e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6) { clearTimeout(hideT); return; } // a su altura: en el margen o yendo al asa
       }
       clearTimeout(hideT);
-      hideT = setTimeout(() => { if (!drag) { hover = null; grip.hidden = hl.hidden = true; } }, 350);
+      hideT = setTimeout(() => { if (!drag && !menu) { hover = null; grip.hidden = hl.hidden = true; } }, 350);
     };
     wrap.addEventListener('mousemove', track);
-    wrap.addEventListener('mouseleave', () => { if (!drag) { clearTimeout(hideT); hideT = setTimeout(() => { if (!drag) { hover = null; grip.hidden = hl.hidden = true; } }, 350); } });
+    wrap.addEventListener('mouseleave', () => { if (!drag && !menu) { clearTimeout(hideT); hideT = setTimeout(() => { if (!drag && !menu) { hover = null; grip.hidden = hl.hidden = true; } }, 350); } });
     grip.addEventListener('mouseenter', () => clearTimeout(hideT));
     canvas.addEventListener('click', () => { if (sel && canvas.contains(sel)) showGrip(topOf(sel)); }); // en el móvil, el del bloque elegido
     // Mientras se arrastra no se selecciona texto (el lienzo deja de ser editable un momento)
@@ -483,7 +483,7 @@
     };
     // desde el asa (ratón o dedo)
     grip.addEventListener('pointerdown', e => {
-      if (!hover) return;
+      if (!hover || e.button !== 0) return; // el botón derecho abre el menú del bloque
       e.preventDefault();
       grip.setPointerCapture(e.pointerId);
       startDrag(hover, e);
@@ -491,6 +491,57 @@
     grip.addEventListener('pointermove', moveDrag);
     grip.addEventListener('pointerup', endDrag);
     grip.addEventListener('pointercancel', endDrag);
+    // Clic derecho en el asa (o la tecla de menú con el asa enfocada): subir, bajar, duplicar o eliminar el bloque
+    const closeMenu = () => {
+      if (!menu) return;
+      menu.remove(); menu = null;
+      document.removeEventListener('pointerdown', outMenu, true);
+      document.removeEventListener('keydown', keyMenu, true);
+    };
+    const outMenu = e => { if (menu && !menu.contains(e.target)) closeMenu(); };
+    const keyMenu = e => {
+      if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeMenu(); grip.focus(); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      const its = $$('button:not(:disabled)', menu), i = its.indexOf(document.activeElement);
+      its[(i + (e.key === 'ArrowDown' ? 1 : its.length - 1)) % its.length].focus();
+    };
+    const blockAct = fn => { commit(); const b = fn(); sync(); commit(); showGrip(b); place(); };
+    grip.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      const b = hover;
+      closeMenu();
+      if (!b || drag || html) return;
+      clearTimeout(hideT);
+      const item = (text, fn, off, danger) => {
+        const it = el('button', { type: 'button', className: 'blk-menu-it' + (danger ? ' danger' : ''), textContent: text, disabled: !!off });
+        it.setAttribute('role', 'menuitem');
+        it.addEventListener('click', () => { closeMenu(); fn(); });
+        return it;
+      };
+      menu = el('div', { className: 'blk-menu' }, [
+        item('↑ Subir', () => blockAct(() => { canvas.insertBefore(b, b.previousElementSibling); return b; }), !b.previousElementSibling),
+        item('↓ Bajar', () => blockAct(() => { canvas.insertBefore(b.nextElementSibling, b); return b; }), !b.nextElementSibling),
+        item('Duplicar', () => blockAct(() => { const c = b.cloneNode(true); b.after(c); return c; })),
+        el('hr'),
+        item('Eliminar', () => {
+          if (sel && b.contains(sel)) select(null);
+          blockAct(() => { b.remove(); return null; });
+        }, false, true)
+      ]);
+      menu.setAttribute('role', 'menu');
+      document.body.append(menu);
+      // junto al ratón (con la tecla de menú, junto al asa), sin salirse de la ventana
+      const g = grip.getBoundingClientRect(), m = menu.getBoundingClientRect();
+      const x = Math.max(8, Math.min(e.clientX || g.right, innerWidth - m.width - 8)), y = Math.max(8, Math.min(e.clientY || g.top, innerHeight - m.height - 8));
+      Object.assign(menu.style, { left: x / zf() + 'px', top: y / zf() + 'px' });
+      document.addEventListener('pointerdown', outMenu, true);
+      document.addEventListener('keydown', keyMenu, true);
+      const first = menu.querySelector('button:not(:disabled)');
+      if (first) first.focus();
+    });
+    window.addEventListener('resize', closeMenu);
+    window.addEventListener('scroll', closeMenu, { passive: true });
     // cogiendo el bloque directamente (ratón): empieza a arrastrar al moverse unos píxeles
     canvas.addEventListener('mousedown', e => {
       const b = topOf(e.target);

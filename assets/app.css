@@ -545,6 +545,11 @@ table.kv{border-collapse:collapse;margin-bottom:.6rem}table.kv th{text-align:lef
 .blk-ghost{position:fixed;z-index:200;pointer-events:none;max-height:140px;overflow:hidden;opacity:.85;background:#fff;border-radius:8px;box-shadow:0 12px 30px rgba(16,24,40,.25);padding:8px;transform:rotate(1.5deg);font-family:Helvetica,Arial,sans-serif}
 .blk-ghost-new{max-width:220px;font-size:.9rem;font-weight:600;color:var(--brand);padding:.5rem .8rem}
 body:has(.blk-ghost){cursor:grabbing;user-select:none}
+/* Menú del asa (clic derecho): subir, bajar, duplicar, eliminar */
+.blk-menu{position:fixed;z-index:210;min-width:170px;padding:5px;border-radius:10px;background:var(--card);border:1px solid var(--line);box-shadow:0 12px 32px rgba(16,24,40,.22)}
+.blk-menu-it{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 12px;border-radius:7px;font:inherit;font-size:.93rem;color:var(--ink);cursor:pointer;white-space:nowrap}
+.blk-menu-it:hover:not(:disabled),.blk-menu-it:focus-visible{background:var(--bg);outline:none}.blk-menu-it:disabled{opacity:.4;cursor:default}
+.blk-menu-it.danger{color:var(--bad)}.blk-menu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
 
 /* Editor de correos (diseño compacto): asunto y vista previa arriba; ajustes, cabecera, encuesta y adjuntos plegables a la derecha */
 .ml-subj{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:.6rem;margin:0 0 .9rem}
