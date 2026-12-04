@@ -385,7 +385,19 @@
       if (blk && blk !== canvas && canvas.contains(blk)) return select(blk, 'text');
       select(null);
     };
-    canvas.addEventListener('click', e => { e.preventDefault(); commit(); pick(e.target); });
+    // Al elegir otro elemento, el panel lateral se desplaza hasta «Opciones del elemento»: en escritorio dentro de la
+    // columna lateral (que tiene su propia barra de desplazamiento), en móvil la página, porque el panel queda debajo
+    const side = panel.closest('.side');
+    const showProps = () => {
+      if (side && side.scrollHeight > side.clientHeight + 1 && getComputedStyle(side).overflowY !== 'visible') {
+        side.scrollTo({ top: side.scrollTop + panel.getBoundingClientRect().top - side.getBoundingClientRect().top, behavior: 'smooth' });
+      } else panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    };
+    canvas.addEventListener('click', e => {
+      e.preventDefault(); commit();
+      const before = sel; pick(e.target);
+      if (sel && sel !== before) showProps();
+    });
     const remember = () => {
       const s = window.getSelection();
       if (s.rangeCount && canvas.contains(s.anchorNode)) lastRange = s.getRangeAt(0).cloneRange();
