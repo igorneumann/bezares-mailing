@@ -399,7 +399,10 @@ function render_email(array $email, array $contact, array $ctx = []): array
         if (!$n) $html .= $px;
     }
     $files = function_exists('email_attachments') ? array_map(fn($n) => media_dir() . '/' . $n, email_attachments($email)) : [];
-    return ['subject' => $subject, 'html' => $html, 'text' => $text, 'unsub' => $unsub, 'attachments' => $files];
+    $r = ['subject' => $subject, 'html' => $html, 'text' => $text, 'unsub' => $unsub, 'attachments' => $files];
+    // «Responder a» del correo; si no tiene, deliver() usa el de Ajustes
+    if (valid_email((string)($email['reply_to'] ?? ''))) $r['reply_to'] = (string)$email['reply_to'];
+    return $r;
 }
 
 /**

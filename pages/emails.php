@@ -93,8 +93,9 @@ if ($a === 'save' && $isPost) {
     if ($email) q('UPDATE emails SET name=?, subject=?, preheader=?, theme=?, header_image=?, body=?, survey_id=?, updated_at=? WHERE id=?', [...$d, $id]);
     else $id = insert('INSERT INTO emails (name, subject, preheader, theme, header_image, body, survey_id, updated_at, created_at) VALUES (?,?,?,?,?,?,?,?,?)', [...$d, now()]);
     $att = email_attachments(['attachments' => json_encode(array_map('strval', (array)($_POST['attachments'] ?? [])))]);
-    q('UPDATE emails SET attachments = ?, lang = ?, tag = ? WHERE id = ?', [$att ? json_encode($att) : null, lang_of($_POST['lang'] ?? 'es'), mb_strtolower(trim((string)($_POST['tag'] ?? ''))), $id]);
-    flash('Correo guardado.');
+    $rt = trim((string)($_POST['reply_to'] ?? ''));
+    q('UPDATE emails SET attachments = ?, lang = ?, tag = ?, reply_to = ? WHERE id = ?', [$att ? json_encode($att) : null, lang_of($_POST['lang'] ?? 'es'), mb_strtolower(trim((string)($_POST['tag'] ?? ''))), valid_email($rt) ? $rt : '', $id]);
+    flash($rt !== '' && !valid_email($rt) ? 'Correo guardado. La dirección de «Responder a» no es válida y se ha dejado vacía.' : 'Correo guardado.');
     redirect('index.php?p=emails&a=' . (($_POST['next'] ?? '') === 'send' ? 'send' : 'edit') . '&id=' . $id);
 }
 if ($a === 'delete' && $isPost && $email) {
@@ -108,7 +109,7 @@ if ($a === 'delete' && $isPost && $email) {
 if ($a === 'copy' && $isPost && $email) {
     $new = insert('INSERT INTO emails (name, subject, preheader, theme, header_image, body, survey_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
         [$email['name'] . ' (copia)', $email['subject'], $email['preheader'], $email['theme'], $email['header_image'], $email['body'], $email['survey_id'], now(), now()]);
-    q('UPDATE emails SET attachments = ?, lang = ?, tag = ? WHERE id = ?', [$email['attachments'] ?? null, lang_of($email['lang'] ?? 'es'), (string)($email['tag'] ?? ''), $new]);
+    q('UPDATE emails SET attachments = ?, lang = ?, tag = ?, reply_to = ? WHERE id = ?', [$email['attachments'] ?? null, lang_of($email['lang'] ?? 'es'), (string)($email['tag'] ?? ''), (string)($email['reply_to'] ?? ''), $new]);
     redirect('index.php?p=emails&a=edit&id=' . $new);
 }
 
@@ -128,7 +129,7 @@ if ($a === 'translate' && $isPost && $email) {
     $name = preg_replace('/\s*\((ES|EN)\)$/', '', $email['name']) . ' (' . strtoupper($to) . ')';
     $new = insert('INSERT INTO emails (name, subject, preheader, theme, header_image, body, survey_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
         [$name, $t['subject'], $t['preheader'], $email['theme'], $email['header_image'], $t['body'], $email['survey_id'], now(), now()]);
-    q('UPDATE emails SET attachments = ?, lang = ?, tag = ? WHERE id = ?', [$email['attachments'] ?? null, $to, (string)($email['tag'] ?? ''), $new]);
+    q('UPDATE emails SET attachments = ?, lang = ?, tag = ?, reply_to = ? WHERE id = ?', [$email['attachments'] ?? null, $to, (string)($email['tag'] ?? ''), (string)($email['reply_to'] ?? ''), $new]);
     flash('Correo traducido con IA a ' . ($to === 'en' ? 'inglés' : 'español') . '. Revíselo antes de enviarlo.');
     redirect('index.php?p=emails&a=edit&id=' . $new);
 }
@@ -469,6 +470,8 @@ if ($a === 'edit') {
             <?php if ($mtag !== '' && $mtag !== '*' && !isset($tags[$mtag])): ?><option value="<?= e($mtag) ?>" selected>Etiqueta: <?= e($mtag) ?> (0, ya no existe)</option><?php endif ?>
             <?php foreach ($tags as $t => $n): ?><option value="<?= e($t) ?>" <?= $mtag === (string)$t ? 'selected' : '' ?>>Etiqueta: <?= e($t) ?> (<?= $n ?>)</option><?php endforeach ?>
           </select></label>
+          <?php $defRt = setting('reply_to') ?: setting('from_email'); ?>
+          <label>Responder a (opcional)<input type="email" name="reply_to" value="<?= e((string)($m['reply_to'] ?? '')) ?>" placeholder="<?= e($defRt !== '' ? 'Por defecto: ' . $defRt : 'Por defecto: el de Ajustes') ?>"></label>
         </details>
         <?php $extra = (string)$m['header_image'] !== '' || (int)$m['survey_id'] || email_attachments($m); ?>
         <details class="card ml-set"<?= $extra ? ' open' : '' ?>>

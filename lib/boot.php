@@ -83,7 +83,7 @@ function schema_sql(string $driver): array
         "emails (id $pk, name VARCHAR(190) NOT NULL, subject VARCHAR(255) NOT NULL DEFAULT '',
             preheader VARCHAR(255) NOT NULL DEFAULT '', theme VARCHAR(60) NOT NULL DEFAULT 'comunicado',
             header_image VARCHAR(500) NOT NULL DEFAULT '',
-            body MEDIUMTEXT, attachments TEXT, lang VARCHAR(5) NOT NULL DEFAULT 'es', tag VARCHAR(190) NOT NULL DEFAULT '', survey_id INT, created_at VARCHAR(19) NOT NULL, updated_at VARCHAR(19) NOT NULL)",
+            body MEDIUMTEXT, attachments TEXT, lang VARCHAR(5) NOT NULL DEFAULT 'es', tag VARCHAR(190) NOT NULL DEFAULT '', reply_to VARCHAR(190) NOT NULL DEFAULT '', survey_id INT, created_at VARCHAR(19) NOT NULL, updated_at VARCHAR(19) NOT NULL)",
         "sends (id $pk, email_id INT NOT NULL, segment VARCHAR(190) NOT NULL DEFAULT '', total INT NOT NULL DEFAULT 0,
             created_at VARCHAR(19) NOT NULL, tag VARCHAR(190) NOT NULL DEFAULT '')",
         "queue (id $pk, send_id INT NOT NULL, email_id INT NOT NULL, contact_id INT NOT NULL,
