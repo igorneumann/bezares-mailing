@@ -414,7 +414,7 @@ function brand_color(): string
 
 /* ---------- Preferencias del panel ---------- */
 
-const ADMIN_TABS = ['contacts' => 'Contactos', 'tags' => 'Etiquetas', 'emails' => 'Correos', 'stats' => 'Estadísticas', 'media' => 'Biblioteca', 'themes' => 'Temas', 'surveys' => 'Encuestas', 'auto' => 'Automatización', 'privacy' => 'Privacidad', 'settings' => 'Ajustes'];
+const ADMIN_TABS = ['emails' => 'Correos', 'tags' => 'Etiquetas', 'contacts' => 'Contactos', 'stats' => 'Estadísticas', 'media' => 'Biblioteca', 'themes' => 'Temas', 'surveys' => 'Encuestas', 'auto' => 'Automatización', 'privacy' => 'Privacidad', 'settings' => 'Ajustes'];
 const PER_PAGE_OPTIONS = [25, 50, 100, 250, 500, 1000, 0]; // 0 = todos
 
 function default_tab(): string
