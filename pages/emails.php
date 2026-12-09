@@ -552,20 +552,20 @@ function ml_icon(string $n): string
     ];
     return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p[$n] . '</svg>';
 }
-/** «Traducir con IA»: un botón de icono por cada uno de los otros idiomas (ES, EN, FR); cada uno crea un correo nuevo traducido. */
+/** «Traducir con IA»: un botón de icono que abre la lista de idiomas; cada idioma crea un correo nuevo traducido. */
 function translate_form(array $r, string $csrf): string
 {
     if (!ai_enabled()) return '';
     $cur = lang_of($r['lang'] ?? 'es');
-    $out = '';
-    foreach (AI_LANGS as $to => $name) {
+    $tip = 'Traducir con IA: crea un correo nuevo en el idioma que elija; el original no cambia';
+    $items = '';
+    foreach (MAIL_LANGS as $to => $label) {
         if ($to === $cur) continue;
-        $tip = 'Traducir al ' . $name . ' con IA: crea un correo nuevo; el original no cambia';
-        $out .= '<form method="post" action="index.php?p=emails&a=translate&id=' . (int)$r['id'] . '" class="inline" data-translate>' . $csrf
-            . '<input type="hidden" name="to" value="' . $to . '">'
-            . '<button class="btn small ic" title="' . $tip . '" aria-label="' . $tip . '">' . ml_icon('lang') . '<span>' . strtoupper($to) . '</span></button></form>';
+        $items .= '<button name="to" value="' . $to . '" role="menuitem"><b>' . strtoupper($to) . '</b>' . e($label) . '</button>';
     }
-    return $out;
+    return '<form method="post" action="index.php?p=emails&a=translate&id=' . (int)$r['id'] . '" class="inline ml-tr" data-translate>' . $csrf
+        . '<button type="button" class="btn small ic" data-tr-open title="' . $tip . '" aria-label="' . $tip . '" aria-haspopup="menu" aria-expanded="false">' . ml_icon('lang') . '</button>'
+        . '<div class="ml-trmenu" role="menu" hidden><span class="ml-trhead">Traducir con IA a…</span>' . $items . '</div></form>';
 }
 /** Acciones de un correo (fichas y lista): las de texto a la izquierda y las de icono a la derecha. */
 $actions = function (array $r): string {

@@ -648,3 +648,12 @@ dialog.ml-pv{width:min(760px,96vw);padding:1rem 1.2rem}dialog.ml-pv .head{margin
 @container (max-width:400px){.tb{flex-wrap:wrap}}
 .kpi.stat b a{color:inherit;text-decoration:none}.kpi.stat b a:hover{text-decoration:underline}.kpilink{display:inline-block;font-size:.8rem;margin-top:.2rem}
 .listtabs{display:flex;gap:.3rem;flex-wrap:wrap;margin:0 0 .8rem}.listtabs a{padding:.35rem .8rem;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:.88rem}.listtabs a.on{background:var(--brand);border-color:var(--brand);color:#fff}
+
+/* «Traducir con IA» en el listado de correos: el icono abre la lista de idiomas */
+form.ml-tr{position:relative}
+.ml-trmenu{position:fixed;z-index:60;min-width:170px;display:flex;flex-direction:column;padding:4px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(16,24,40,.18)}
+.ml-trmenu[hidden]{display:none}
+.ml-trhead{font-size:11.5px;color:var(--muted);padding:4px 8px 2px;white-space:nowrap}
+.ml-trmenu button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;color:inherit;font:inherit;font-size:13px;text-align:left;padding:6px 8px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.ml-trmenu button:hover,.ml-trmenu button:focus-visible{background:var(--bg);outline:none}
+.ml-trmenu button b{font-size:11px;min-width:22px;color:var(--muted);font-weight:600}

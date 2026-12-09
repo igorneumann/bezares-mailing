@@ -10,11 +10,45 @@
   /* Diálogos y "seleccionar todo" */
   $$('[data-open]').forEach(b => b.addEventListener('click', () => $('#' + b.dataset.open).showModal()));
   $$('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
-  // «Traducir con IA» en el listado de correos: tarda unos segundos, que se vea y no se pulse dos veces
-  $$('form[data-translate]').forEach(f => f.addEventListener('submit', () => {
-    const b = $('button', f);
-    setTimeout(() => { b.disabled = true; b.textContent = 'Traduciendo…'; document.body.style.cursor = 'progress'; }, 0);
-  }));
+  // «Traducir con IA» en el listado de correos: el icono abre la lista de idiomas y cada idioma envía el formulario.
+  // Tarda unos segundos: que se vea y no se pulse dos veces
+  const trClose = except => $$('form[data-translate]').forEach(f => {
+    if (f === except) return;
+    const m = $('.ml-trmenu', f);
+    if (m && !m.hidden) { m.hidden = true; $('[data-tr-open]', f).setAttribute('aria-expanded', 'false'); }
+  });
+  $$('form[data-translate]').forEach(f => {
+    const open = $('[data-tr-open]', f), menu = $('.ml-trmenu', f);
+    if (!open || !menu) return;
+    open.addEventListener('click', e => {
+      e.stopPropagation();
+      trClose(f);
+      menu.hidden = !menu.hidden;
+      open.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true');
+      if (!menu.hidden) {
+        // Fijo respecto al botón (la tabla tiene overflow y lo recortaría), sin salirse de la ventana
+        const z = zf(), b = open.getBoundingClientRect(), m = menu.getBoundingClientRect();
+        const vw = window.innerWidth, vh = window.innerHeight;
+        let left = b.right - m.width, top = b.bottom + 4;
+        if (left < 8) left = Math.min(b.left, vw - m.width - 8);
+        if (top + m.height > vh - 8) top = Math.max(8, b.top - m.height - 4);
+        menu.style.left = (left / z) + 'px'; menu.style.top = (top / z) + 'px';
+        $('button', menu).focus({ preventScroll: true });
+      }
+    });
+    menu.addEventListener('keydown', e => { if (e.key === 'Escape') { trClose(); open.focus(); } });
+    f.addEventListener('submit', () => {
+      setTimeout(() => {
+        $$('button', f).forEach(b => { b.disabled = true; });
+        menu.hidden = true;
+        open.innerHTML = '<span>Traduciendo…</span>';
+        document.body.style.cursor = 'progress';
+      }, 0);
+    });
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('.ml-trmenu')) trClose(); });
+  window.addEventListener('scroll', () => trClose(), true); // va fijo en la pantalla: al desplazar se cierra
+  window.addEventListener('resize', () => trClose());
   $$('[data-checkall]').forEach(c => c.addEventListener('change', () =>
     $$('tbody input[type=checkbox]', c.closest('table')).forEach(x => { x.checked = c.checked; })));
 
