@@ -126,11 +126,11 @@ if ($a === 'translate' && $isPost && $email) {
         flash('No se pudo traducir «' . $email['name'] . '»: ' . $e->getMessage(), 'err');
         redirect('index.php?p=emails');
     }
-    $name = preg_replace('/\s*\((ES|EN)\)$/', '', $email['name']) . ' (' . strtoupper($to) . ')';
+    $name = preg_replace('/\s*\((ES|EN|FR)\)$/', '', $email['name']) . ' (' . strtoupper($to) . ')';
     $new = insert('INSERT INTO emails (name, subject, preheader, theme, header_image, body, survey_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
         [$name, $t['subject'], $t['preheader'], $email['theme'], $email['header_image'], $t['body'], $email['survey_id'], now(), now()]);
     q('UPDATE emails SET attachments = ?, lang = ?, tag = ?, reply_to = ? WHERE id = ?', [$email['attachments'] ?? null, $to, (string)($email['tag'] ?? ''), (string)($email['reply_to'] ?? ''), $new]);
-    flash('Correo traducido con IA a ' . ($to === 'en' ? 'inglés' : 'español') . '. Revíselo antes de enviarlo.');
+    flash('Correo traducido con IA al ' . AI_LANGS[$to] . '. Revíselo antes de enviarlo.');
     redirect('index.php?p=emails&a=edit&id=' . $new);
 }
 
@@ -462,7 +462,7 @@ if ($a === 'edit') {
           <label>Nombre interno<input name="name" value="<?= e($m['name']) ?>" required></label>
           <div class="row2">
             <label>Tema (diseño)<select name="theme"><?php foreach ($themes as $k => $l): ?><option value="<?= e($k) ?>" <?= $m['theme'] === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach ?></select></label>
-            <label>Idioma del correo<select name="lang"><option value="es">Español</option><option value="en" <?= ($m['lang'] ?? 'es') === 'en' ? 'selected' : '' ?>>English</option></select></label>
+            <label>Idioma del correo<select name="lang"><option value="es">Español</option><option value="en" <?= ($m['lang'] ?? 'es') === 'en' ? 'selected' : '' ?>>English</option><option value="fr" <?= ($m['lang'] ?? 'es') === 'fr' ? 'selected' : '' ?>>Français</option></select></label>
           </div>
           <?php $mtag = (string)($m['tag'] ?? ''); $tags = all_tags(); ?>
           <label>Listado (a quién se envía)<select name="tag"><option value="">— Ninguno (elija un listado) —</option>
@@ -552,15 +552,20 @@ function ml_icon(string $n): string
     ];
     return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p[$n] . '</svg>';
 }
-/** «Traducir con IA»: botón de icono que traduce al otro idioma (solo hay dos). */
+/** «Traducir con IA»: un botón de icono por cada uno de los otros idiomas (ES, EN, FR); cada uno crea un correo nuevo traducido. */
 function translate_form(array $r, string $csrf): string
 {
     if (!ai_enabled()) return '';
-    $to = ($r['lang'] ?? 'es') === 'en' ? 'es' : 'en';
-    $tip = 'Traducir al ' . ($to === 'en' ? 'inglés' : 'español') . ' con IA: crea un correo nuevo; el original no cambia';
-    return '<form method="post" action="index.php?p=emails&a=translate&id=' . (int)$r['id'] . '" class="inline" data-translate>' . $csrf
-        . '<input type="hidden" name="to" value="' . $to . '">'
-        . '<button class="btn small ic" title="' . $tip . '" aria-label="' . $tip . '">' . ml_icon('lang') . '<span>' . strtoupper($to) . '</span></button></form>';
+    $cur = lang_of($r['lang'] ?? 'es');
+    $out = '';
+    foreach (AI_LANGS as $to => $name) {
+        if ($to === $cur) continue;
+        $tip = 'Traducir al ' . $name . ' con IA: crea un correo nuevo; el original no cambia';
+        $out .= '<form method="post" action="index.php?p=emails&a=translate&id=' . (int)$r['id'] . '" class="inline" data-translate>' . $csrf
+            . '<input type="hidden" name="to" value="' . $to . '">'
+            . '<button class="btn small ic" title="' . $tip . '" aria-label="' . $tip . '">' . ml_icon('lang') . '<span>' . strtoupper($to) . '</span></button></form>';
+    }
+    return $out;
 }
 /** Acciones de un correo (fichas y lista): las de texto a la izquierda y las de icono a la derecha. */
 $actions = function (array $r): string {
@@ -580,7 +585,7 @@ $tile = function (array $r) use ($themes, $pct, $state, $sentAt, $actions): stri
     $id = (int)$r['id'];
     $when = $r['pending'] ? ['Empezó', fecha($r['last_send'])] : ($r['sent'] ? ['Último envío', fecha($sentAt($r))] : ['Modificado', fecha($r['updated_at'])]);
     return '<article class="co-tile ml-tile"><div class="co-tile-top"><span class="ml-ic" aria-hidden="true">✉</span><div><h2 class="co-name"><a href="index.php?p=emails&a=edit&id=' . $id . '">' . e($r['name']) . '</a>'
-        . (($r['lang'] ?? '') === 'en' ? ' <span class="tag">EN</span>' : '') . '</h2>' . $state($r) . '</div></div>'
+        . (in_array($r['lang'] ?? '', ['en', 'fr'], true) ? ' <span class="tag">' . strtoupper($r['lang']) . '</span>' : '') . '</h2>' . $state($r) . '</div></div>'
         . '<p class="co-tile-sub">' . ($r['subject'] !== '' ? e($r['subject']) : '<i>Sin asunto</i>') . '<br>' . e($themes[$r['theme']] ?? $r['theme']) . ($r['survey'] ? ' · ' . e($r['survey']) : '') . '</p>'
         . '<div class="co-tile-kpi"><div><small>Enviados</small><b>' . (int)$r['sent'] . ($r['pending'] ? ' <span class="pill pending">+' . (int)$r['pending'] . '</span>' : '') . '</b></div>'
         . '<div><small>Abiertos</small><b>' . ($r['sent'] ? (int)$r['opened'] . ' · ' . $pct($r) : '—') . '</b></div><div><small>' . $when[0] . '</small><b>' . e(substr($when[1], 0, 10)) . '</b></div></div>'
@@ -595,7 +600,7 @@ $cells = function (array $r) use ($tab, $themes, $pct, $state, $sentAt, $actions
         default => [$state($r), (string)$r['sent'], $r['sent'] ? $r['opened'] . ' <span class="muted">(' . $pct($r) . ')</span>' : '—'],
     };
     $id = (int)$r['id'];
-    $name = '<a href="index.php?p=emails&a=edit&id=' . $id . '"><b>' . e($r['name']) . '</b></a>' . (($r['lang'] ?? '') === 'en' ? ' <span class="tag">EN</span>' : '');
+    $name = '<a href="index.php?p=emails&a=edit&id=' . $id . '"><b>' . e($r['name']) . '</b></a>' . (in_array($r['lang'] ?? '', ['en', 'fr'], true) ? ' <span class="tag">' . strtoupper($r['lang']) . '</span>' : '');
     return '<tr><td>' . $name . '</td><td>' . e($r['subject']) . '</td><td>' . implode('</td><td>', $c) . '</td><td><div class="row-actions">' . $actions($r) . '</div></td></tr>';
 };
 $months = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];

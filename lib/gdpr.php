@@ -251,7 +251,7 @@ function gdpr_send(string $to, string $subject, string $html, array $attachments
 /** Envía la respuesta de una solicitud; con $json adjunta la exportación de los datos. */
 function gdpr_send_answer(array $req, string $answer, bool $json): void
 {
-    $lang = lang_of($req['lang'] ?? 'es');
+    $lang = lang_es_en($req['lang'] ?? 'es');
     $kind = GDPR_KINDS[$req['kind']][$lang === 'en' ? 1 : 0] ?? $req['kind'];
     $subject = ($lang === 'en' ? 'Your data protection request: ' : 'Su solicitud de protección de datos: ') . $kind;
     $files = [];

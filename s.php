@@ -1,5 +1,5 @@
 <?php
-/* Formulario de encuesta (español o inglés: ?lang=en).
+/* Formulario de encuesta (español, inglés o francés: ?lang=en, ?lang=fr).
    Desde el correo llega como s.php?s=<encuesta>&c=<token del contacto>&k=<firma>&q<id>=<nota>:
    el correo y la nota aparecen ya rellenados y solo hay que pulsar "Enviar".
    Las respuestas de los dos idiomas se guardan en la misma encuesta, así que los resultados se cuentan juntos.
@@ -39,7 +39,7 @@ if ($contact && survey_limit_reached($survey, $contact['email'], true)) public_m
 /** Opciones a mostrar: [valor que se guarda (siempre el español) => texto en el idioma del visitante]. */
 $optionMap = function (array $q) use ($lang): array {
     $es = question_options($q);
-    $en = $lang === 'en' ? question_options(['options' => $q['options_en'] ?? '']) : [];
+    $en = uses_en($lang) ? question_options(['options' => $q['options_en'] ?? '']) : [];
     $out = [];
     foreach ($es as $i => $o) $out[$o] = count($en) === count($es) ? $en[$i] : $o;
     return $out;
@@ -69,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$contact && time() - $ts < 2) public_message($title, $thanks, 'ok', $lang);
     if (!valid_email($email)) $errors['email'] = tr('bad_email', $lang);
     $errors += sf_errors($questions, $values, $in, $lang, tr('required', $lang));
-    if ($consentText !== '' && empty($_POST['gdpr_consent'])) $errors['consent'] = $lang === 'en' ? 'Please tick the box to send your answer.' : 'Marque la casilla para poder enviar su respuesta.';
+    if ($consentText !== '' && empty($_POST['gdpr_consent'])) $errors['consent'] = ['en' => 'Please tick the box to send your answer.', 'fr' => 'Cochez la case pour envoyer votre réponse.'][$lang] ?? 'Marque la casilla para poder enviar su respuesta.';
     if (!$errors) {
         $verified = $contact !== null;
         if (survey_limit_reached($survey, $email, $verified)) public_message($title, tr('already', $lang), 'ok', $lang);

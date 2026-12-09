@@ -249,7 +249,7 @@ function nps_results_html(array $run): array
     $responses = (int)val('SELECT COUNT(*) FROM responses WHERE survey_id = ?', [$survey['id']]);
     $sent = (int)val("SELECT COUNT(DISTINCT contact_id) FROM queue WHERE send_id IN (?, ?) AND status = 'sent'", [(int)$run['send_id'], (int)($run['send_en_id'] ?? 0)]);
     $byLang = ['es' => 0, 'en' => 0];
-    foreach (all('SELECT lang, COUNT(*) n FROM responses WHERE survey_id = ? GROUP BY lang', [$survey['id']]) as $r) $byLang[lang_of($r['lang'])] += (int)$r['n'];
+    foreach (all('SELECT lang, COUNT(*) n FROM responses WHERE survey_id = ? GROUP BY lang', [$survey['id']]) as $r) $byLang[lang_es_en($r['lang'])] += (int)$r['n']; // las respuestas en francés cuentan con las españolas, como en las estadísticas
     $color = brand_color();
     $f = 'font-family:Ubuntu, Helvetica, Arial, sans-serif;';
     $h = '<h1 style="' . $f . 'font-size:22px;color:' . $color . ';margin:0 0 6px;">Resultados ' . e($run['label']) . '</h1>'

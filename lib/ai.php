@@ -55,14 +55,14 @@ function ai_write_email(string $action, string $idea, string $draft, string $sub
         . 'Párrafos cortos separados por una línea en blanco; puedes usar {{nombre}} para el nombre del cliente. '
         . 'Trata al cliente de usted. Devuelve solo el texto del correo: sin asunto ni firma, sin comillas, sin marcas de formato ni emojis. '
         . 'No inventes datos (precios, fechas, plazos ni compromisos) que no estén en la petición. '
-        . 'Escribe en ' . ($lang === 'en' ? 'inglés' : 'español') . '.';
+        . 'Escribe en ' . (AI_LANGS[$lang] ?? 'español') . '.';
     $r = ai_ask($system, $do . ($subject !== '' ? "\n\nAsunto del correo: " . $subject : ''));
     $r = trim(str_replace(['**', '__'], '', $r), " \n\"«»");
     if ($r === '') throw new RuntimeException('La IA no ha devuelto nada. Inténtelo de nuevo.');
     return mb_substr($r, 0, 6000);
 }
 
-const AI_LANGS = ['es' => 'español', 'en' => 'inglés'];
+const AI_LANGS = ['es' => 'español', 'en' => 'inglés', 'fr' => 'francés'];
 
 /**
  * «Traducir con IA»: devuelve el correo traducido a $to (asunto, texto de vista previa y cuerpo).

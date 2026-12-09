@@ -15,7 +15,7 @@ require __DIR__ . '/lib/public.php';
 public_boot(true);
 
 $both = (string)($_GET['lang'] ?? $_POST['lang'] ?? '') === 'both';
-$lang = lang_of($_GET['lang'] ?? $_POST['lang'] ?? 'es');
+$lang = lang_es_en($_GET['lang'] ?? $_POST['lang'] ?? 'es');
 $qs = $both ? '?lang=both' : ($lang === 'en' ? '?lang=en' : '');
 /* Modo kiosco (&kiosco=<clave firmada>, el enlace está en Automatización): tras enviar, el mensaje se muestra unos
    segundos y vuelve el formulario vacío; el navegador no autocompleta datos de la persona anterior y el límite de altas

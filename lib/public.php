@@ -7,7 +7,7 @@ function public_start(string $title, string $lang = 'es'): void
     header('Referrer-Policy: no-referrer');
     $logo = logo_url();
     ?><!doctype html>
-<html lang="<?= $lang === 'en' ? 'en' : 'es' ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="<?= in_array($lang, ['en', 'fr'], true) ? $lang : 'es' ?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title><?= e($title) ?></title><link rel="icon" href="assets/favicon.png"><link rel="stylesheet" href="assets/app.css">
 <style>:root{--brand:<?= brand_color() ?>}</style></head>

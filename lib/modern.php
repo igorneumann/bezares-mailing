@@ -27,12 +27,16 @@ function modern_header_image(string $url, string $alt, bool $top = false): strin
         . ($top ? 'border-radius:14px 14px 0 0;' : '') . '">';
 }
 
-/** Fecha larga en el idioma del correo: «22 de noviembre de 2026» / «22 November 2026». */
+/** Fecha larga en el idioma del correo: «22 de noviembre de 2026» / «22 November 2026» / «22 novembre 2026». */
 function modern_date(string $lang, bool $monthOnly = false): string
 {
     $es = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
     $en = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     $m = (int)date('n') - 1;
+    if ($lang === 'fr') {
+        $fr = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+        return $monthOnly ? ucfirst($fr[$m]) . ' ' . date('Y') : date('j') . ' ' . $fr[$m] . ' ' . date('Y');
+    }
     if ($lang === 'en') return $monthOnly ? $en[$m] . ' ' . date('Y') : date('j') . ' ' . $en[$m] . ' ' . date('Y');
     return $monthOnly ? ucfirst($es[$m]) . ' ' . date('Y') : date('j') . ' de ' . $es[$m] . ' de ' . date('Y');
 }

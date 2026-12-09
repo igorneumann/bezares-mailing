@@ -1,5 +1,5 @@
 <?php
-/* Baja (español o inglés: ?lang=en).
+/* Baja (español, inglés o francés: ?lang=en, ?lang=fr).
    - El enlace de cada correo lleva el mensaje (&m=): la baja es SOLO del listado (etiqueta) al que se envió ese correo.
      Por ejemplo, quien se da de baja de la newsletter sigue recibiendo los correos de clientes o proveedores.
      La página ofrece también «darme de baja de todas las comunicaciones».

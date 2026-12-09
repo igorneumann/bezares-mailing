@@ -85,24 +85,24 @@ function sf_range(array $q): array
     return [0, 0];
 }
 
-/** Textos fijos de los tipos nuevos en los dos idiomas. */
+/** Textos fijos de los tipos nuevos (español, inglés y francés). */
 function sf_t(string $k, string $lang): string
 {
     $t = [
-        'yes' => ['Sí', 'Yes'], 'no' => ['No', 'No'], 'choose' => ['Elija una opción', 'Choose an option'],
-        'rank_help' => ['Ordene con las flechas: arriba lo que más le importa.', 'Use the arrows to order: most important at the top.'],
-        'up' => ['Subir', 'Move up'], 'down' => ['Bajar', 'Move down'],
-        'next' => ['Siguiente', 'Next'], 'back' => ['Atrás', 'Back'], 'of' => ['de', 'of'],
-        'bad_number' => ['Escriba un número.', 'Please enter a number.'], 'bad_date' => ['Escriba una fecha válida.', 'Please enter a valid date.'],
+        'yes' => ['Sí', 'Yes', 'Oui'], 'no' => ['No', 'No', 'Non'], 'choose' => ['Elija una opción', 'Choose an option', 'Choisissez une option'],
+        'rank_help' => ['Ordene con las flechas: arriba lo que más le importa.', 'Use the arrows to order: most important at the top.', 'Classez avec les flèches : en haut, ce qui compte le plus pour vous.'],
+        'up' => ['Subir', 'Move up', 'Monter'], 'down' => ['Bajar', 'Move down', 'Descendre'],
+        'next' => ['Siguiente', 'Next', 'Suivant'], 'back' => ['Atrás', 'Back', 'Retour'], 'of' => ['de', 'of', 'sur'],
+        'bad_number' => ['Escriba un número.', 'Please enter a number.', 'Saisissez un nombre.'], 'bad_date' => ['Escriba una fecha válida.', 'Please enter a valid date.', 'Saisissez une date valide.'],
     ];
-    return $t[$k][$lang === 'en' ? 1 : 0] ?? $k;
+    return $t[$k][['en' => 1, 'fr' => 2][$lang] ?? 0] ?? $t[$k][0] ?? $k;
 }
 
 /** Texto de un campo de config en el idioma del visitante (si falta el inglés, el español). */
 function sf_cfg_text(array $c, string $k, string $lang): string
 {
     $en = trim((string)($c[$k . '_en'] ?? ''));
-    return $lang === 'en' && $en !== '' ? $en : trim((string)($c[$k] ?? ''));
+    return uses_en($lang) && $en !== '' ? $en : trim((string)($c[$k] ?? ''));
 }
 
 const SF_FACES = [1 => '😞', 2 => '🙁', 3 => '😐', 4 => '🙂', 5 => '😄'];
@@ -253,7 +253,7 @@ function sf_field(array $q, string $v, string $lang, array $o): string
             break;
         case 'matrix':
             $rowsEs = sf_lines((string)($c['rows'] ?? ''));
-            $rowsEn = $lang === 'en' ? sf_lines((string)($c['rows_en'] ?? '')) : [];
+            $rowsEn = uses_en($lang) ? sf_lines((string)($c['rows_en'] ?? '')) : [];
             $chosen = [];
             foreach ($v !== '' ? explode(' | ', $v) : [] as $part) { $p = strrpos($part, ': '); if ($p !== false) $chosen[substr($part, 0, $p)] = substr($part, $p + 2); }
             $out .= '<div class="sf-matrix"><table><thead><tr><th></th>';
@@ -442,7 +442,7 @@ function sf_preview_questions(array $rows, array $types): array
 function sf_option_map(array $q, string $lang): array
 {
     $es = sf_lines((string)($q['options'] ?? ''));
-    $en = $lang === 'en' ? sf_lines((string)($q['options_en'] ?? '')) : [];
+    $en = uses_en($lang) ? sf_lines((string)($q['options_en'] ?? '')) : [];
     $out = [];
     foreach ($es as $i => $o) $out[$o] = count($en) === count($es) ? $en[$i] : $o;
     return $out;

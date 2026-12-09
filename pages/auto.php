@@ -210,7 +210,7 @@ layout_start('Automatización', 'auto'); ?>
         </select>
         <small class="muted">Aparecen las imágenes marcadas como cabecera en la <a href="index.php?p=media&f=headers">Biblioteca</a>.</small></label>
     </div>
-    <label>Idioma de los textos fijos del correo («ver en el navegador», página de baja)<select name="lang"><option value="en">English</option><option value="es" <?= setting('wp_lang', 'en') === 'es' ? 'selected' : '' ?>>Español</option></select></label>
+    <label>Idioma de los textos fijos del correo («ver en el navegador», página de baja)<select name="lang"><option value="en">English</option><option value="es" <?= setting('wp_lang', 'en') === 'es' ? 'selected' : '' ?>>Español</option><option value="fr" <?= setting('wp_lang', 'en') === 'fr' ? 'selected' : '' ?>>Français</option></select></label>
     <label class="check"><input type="checkbox" name="copy_images" checked> Copiar las imágenes de las noticias a la biblioteca</label>
     <button class="btn primary">Generar newsletter</button>
     <p class="muted">Se abrirá en el editor para revisarla; no se envía hasta que usted lo confirme.</p>

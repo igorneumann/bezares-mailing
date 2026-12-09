@@ -43,68 +43,77 @@ function sample_contact(): array
         'empresa' => 'Empresa Ejemplo', 'token' => 'demo', 'status' => 'subscribed'];
 }
 
-/* ---------- Idiomas (español / inglés) ---------- */
+/* ---------- Idiomas de los correos (español, inglés y francés) ---------- */
 
-function lang_of($v): string { return $v === 'en' ? 'en' : 'es'; }
+const MAIL_LANGS = ['es' => 'Español', 'en' => 'English', 'fr' => 'Français'];
+function lang_of($v): string { return is_string($v) && isset(MAIL_LANGS[$v]) ? $v : 'es'; }
+/** Solo español o inglés: formulario de suscripción, privacidad y RGPD, que no tienen versión en francés. */
+function lang_es_en($v): string { return $v === 'en' ? 'en' : 'es'; }
+
+/** Parámetro ?lang= de los enlaces del correo (nada en español). */
+function lang_param(string $lang): array { return $lang !== 'es' && isset(MAIL_LANGS[$lang]) ? ['lang' => $lang] : []; }
+
+/** Las encuestas solo tienen versión en español e inglés: en francés se usa la inglesa (si la hay). */
+function uses_en(string $lang): bool { return $lang === 'en' || $lang === 'fr'; }
 
 /** Campo traducido de una encuesta o pregunta; si falta la traducción se usa el español. */
 function L(array $row, string $field, string $lang): string
 {
     $en = trim((string)($row[$field . '_en'] ?? ''));
-    return $lang === 'en' && $en !== '' ? $en : (string)($row[$field] ?? '');
+    return uses_en($lang) && $en !== '' ? $en : (string)($row[$field] ?? '');
 }
 
 /** Textos fijos de los correos y de las páginas públicas. */
 function tr(string $key, string $lang): string
 {
     static $t = [
-        'low_nps' => ['Nada probable', 'Not at all likely'], 'high_nps' => ['Muy probable', 'Extremely likely'],
-        'low_rating' => ['Muy mal', 'Very bad'], 'high_rating' => ['Muy bien', 'Very good'],
-        'take_survey' => ['Responder a la encuesta', 'Take the survey'],
-        'in_this_issue' => ['EN ESTE NÚMERO', 'IN THIS ISSUE'], 'kind_announcement' => ['COMUNICADO', 'ANNOUNCEMENT'],
-        'kind_invitation' => ['INVITACIÓN', 'INVITATION'],
-        'view_browser' => ['Ver este correo en el navegador', 'View this email in your browser'],
-        'view_problems' => ['¿Problemas visualizando este correo? Haga clic aquí.', 'Having trouble viewing this email? Click here.'],
-        'email' => ['Correo electrónico', 'Email address'], 'email_ph' => ['nombre@empresa.com', 'name@company.com'],
-        'send' => ['Enviar', 'Submit'], 'required' => ['Esta pregunta es obligatoria.', 'This question is required.'],
-        'bad_email' => ['Indique un correo electrónico válido.', 'Please enter a valid email address.'],
-        'already' => ['Ya hemos registrado su respuesta a esta encuesta. ¡Muchas gracias por su participación!', 'We have already recorded your answer to this survey. Thank you very much for taking part!'],
-        'closed' => ['Esta encuesta ya está cerrada. Gracias por su interés.', 'This survey is now closed. Thank you for your interest.'],
-        'not_found_t' => ['Encuesta no encontrada', 'Survey not found'],
-        'not_found' => ['El enlace no es correcto o la encuesta ya no existe.', 'The link is not correct or the survey no longer exists.'],
-        'need_link' => ['Para responder a esta encuesta utilice el enlace personal que ha recibido por correo.', 'To answer this survey, please use the personal link you received by email.'],
-        'too_many' => ['Se han recibido demasiadas respuestas desde su conexión. Inténtelo de nuevo más tarde.', 'Too many answers have been received from your connection. Please try again later.'],
-        'expired' => ['El formulario ha caducado. Recargue la página e inténtelo de nuevo.', 'The form has expired. Please reload the page and try again.'],
-        'preview' => ['Vista previa para administradores: las respuestas no se guardan.', 'Administrator preview: answers are not saved.'],
-        'thanks' => ['¡Gracias por su respuesta!', 'Thank you for your answer!'],
-        'unsub_t' => ['Darse de baja', 'Unsubscribe'],
-        'unsub_bad' => ['El enlace no es válido o ya no existe. Si desea dejar de recibir nuestros correos, responda a cualquiera de ellos indicándolo.', 'The link is not valid or no longer exists. If you no longer wish to receive our emails, please reply to any of them to let us know.'],
-        'unsub_ask' => ['¿Desea que %s deje de recibir nuestros correos?', 'Do you want %s to stop receiving our emails?'],
-        'unsub_yes' => ['Sí, darme de baja', 'Yes, unsubscribe me'],
-        'unsub_list_ask' => ['¿Desea que %1$s deje de recibir los correos de «%2$s»? Seguirá recibiendo el resto de nuestras comunicaciones.', 'Do you want %1$s to stop receiving the «%2$s» emails? You will keep receiving our other communications.'],
-        'unsub_list_yes' => ['Darme de baja de «%s»', 'Unsubscribe me from «%s»'],
-        'unsub_all_yes' => ['Darme de baja de todas las comunicaciones', 'Unsubscribe me from all communications'],
-        'unsub_list_done' => ['%1$s ya no recibirá los correos de «%2$s». Seguirá recibiendo otras comunicaciones de %3$s.', '%1$s will no longer receive the «%2$s» emails. You will keep receiving other communications from %3$s.'],
-        'unsub_list_already' => ['%1$s ya se había dado de baja de «%2$s».', '%1$s had already unsubscribed from «%2$s».'],
-        'unsub_all_hint' => ['¿Prefiere no recibir nada de %s?', 'Would you rather receive nothing from %s?'],
-        'resub_list_mistake' => ['Me he dado de baja por error: volver a recibir «%s»', 'I unsubscribed by mistake: receive «%s» again'],
-        'unsub_done_t' => ['Baja confirmada', 'Unsubscribed'],
-        'unsub_done' => ['%s ya no recibirá más correos nuestros.', '%s will no longer receive our emails.'],
-        'unsub_already' => ['%s ya está dado de baja.', '%s is already unsubscribed.'],
-        'resub' => ['Volver a suscribirme', 'Subscribe me again'],
-        'resub_mistake' => ['Me he dado de baja por error: volver a suscribirme', 'I unsubscribed by mistake: subscribe me again'],
-        'resub_t' => ['Suscripción reactivada', 'Subscription reactivated'],
-        'resub_done' => ['Volverá a recibir nuestras comunicaciones en %s.', 'You will receive our communications again at %s.'],
-        'resub_sent' => ['Le hemos enviado un correo a %s: pulse el enlace que contiene para confirmar que quiere volver a suscribirse.', 'We have sent an email to %s: please click the link in it to confirm that you want to subscribe again.'],
-        'confirm_subject' => ['Confirme su suscripción', 'Please confirm your subscription'],
-        'confirm_text' => ['Hemos recibido una solicitud para suscribir esta dirección a las comunicaciones de %s. Para confirmarla, pulse el botón:', 'We received a request to subscribe this address to communications from %s. To confirm it, please click the button:'],
-        'confirm_button' => ['Confirmar suscripción', 'Confirm subscription'],
-        'confirm_ignore' => ['Si no lo ha solicitado usted, ignore este mensaje: no recibirá nada más. El enlace caduca en 7 días y solo se puede usar una vez.', 'If you did not request this, just ignore this message: you will not receive anything else. The link expires in 7 days and can only be used once.'],
-        'confirm_ask' => ['Pulse el botón para confirmar la suscripción de %s.', 'Click the button to confirm the subscription of %s.'],
-        'confirm_done' => ['¡Gracias! Su suscripción está confirmada.', 'Thank you! Your subscription is confirmed.'],
-        'confirm_bad' => ['El enlace de confirmación no es válido, ya se ha usado o ha caducado. Puede volver a suscribirse desde el formulario.', 'The confirmation link is not valid, has already been used or has expired. You can subscribe again using the form.'],
+        'low_nps' => ['Nada probable', 'Not at all likely', 'Pas du tout probable'], 'high_nps' => ['Muy probable', 'Extremely likely', 'Très probable'],
+        'low_rating' => ['Muy mal', 'Very bad', 'Très mauvais'], 'high_rating' => ['Muy bien', 'Very good', 'Très bien'],
+        'take_survey' => ['Responder a la encuesta', 'Take the survey', 'Répondre à l’enquête'],
+        'in_this_issue' => ['EN ESTE NÚMERO', 'IN THIS ISSUE', 'DANS CE NUMÉRO'], 'kind_announcement' => ['COMUNICADO', 'ANNOUNCEMENT', 'COMMUNIQUÉ'],
+        'kind_invitation' => ['INVITACIÓN', 'INVITATION', 'INVITATION'],
+        'view_browser' => ['Ver este correo en el navegador', 'View this email in your browser', 'Voir cet e-mail dans votre navigateur'],
+        'view_problems' => ['¿Problemas visualizando este correo? Haga clic aquí.', 'Having trouble viewing this email? Click here.', 'Vous n’arrivez pas à lire cet e-mail ? Cliquez ici.'],
+        'email' => ['Correo electrónico', 'Email address', 'Adresse e-mail'], 'email_ph' => ['nombre@empresa.com', 'name@company.com', 'nom@example.com'],
+        'send' => ['Enviar', 'Submit', 'Envoyer'], 'required' => ['Esta pregunta es obligatoria.', 'This question is required.', 'Cette question est obligatoire.'],
+        'bad_email' => ['Indique un correo electrónico válido.', 'Please enter a valid email address.', 'Veuillez indiquer une adresse e-mail valide.'],
+        'already' => ['Ya hemos registrado su respuesta a esta encuesta. ¡Muchas gracias por su participación!', 'We have already recorded your answer to this survey. Thank you very much for taking part!', 'Nous avons déjà enregistré votre réponse à cette enquête. Merci beaucoup pour votre participation !'],
+        'closed' => ['Esta encuesta ya está cerrada. Gracias por su interés.', 'This survey is now closed. Thank you for your interest.', 'Cette enquête est clôturée. Merci de votre intérêt.'],
+        'not_found_t' => ['Encuesta no encontrada', 'Survey not found', 'Enquête introuvable'],
+        'not_found' => ['El enlace no es correcto o la encuesta ya no existe.', 'The link is not correct or the survey no longer exists.', 'Le lien n’est pas correct ou l’enquête n’existe plus.'],
+        'need_link' => ['Para responder a esta encuesta utilice el enlace personal que ha recibido por correo.', 'To answer this survey, please use the personal link you received by email.', 'Pour répondre à cette enquête, utilisez le lien personnel que vous avez reçu par e-mail.'],
+        'too_many' => ['Se han recibido demasiadas respuestas desde su conexión. Inténtelo de nuevo más tarde.', 'Too many answers have been received from your connection. Please try again later.', 'Trop de réponses ont été reçues depuis votre connexion. Veuillez réessayer plus tard.'],
+        'expired' => ['El formulario ha caducado. Recargue la página e inténtelo de nuevo.', 'The form has expired. Please reload the page and try again.', 'Le formulaire a expiré. Rechargez la page et réessayez.'],
+        'preview' => ['Vista previa para administradores: las respuestas no se guardan.', 'Administrator preview: answers are not saved.', 'Aperçu pour les administrateurs : les réponses ne sont pas enregistrées.'],
+        'thanks' => ['¡Gracias por su respuesta!', 'Thank you for your answer!', 'Merci pour votre réponse !'],
+        'unsub_t' => ['Darse de baja', 'Unsubscribe', 'Se désabonner'],
+        'unsub_bad' => ['El enlace no es válido o ya no existe. Si desea dejar de recibir nuestros correos, responda a cualquiera de ellos indicándolo.', 'The link is not valid or no longer exists. If you no longer wish to receive our emails, please reply to any of them to let us know.', 'Le lien n’est pas valide ou n’existe plus. Si vous ne souhaitez plus recevoir nos e-mails, répondez à l’un d’eux pour nous le signaler.'],
+        'unsub_ask' => ['¿Desea que %s deje de recibir nuestros correos?', 'Do you want %s to stop receiving our emails?', 'Souhaitez-vous que %s ne reçoive plus nos e-mails ?'],
+        'unsub_yes' => ['Sí, darme de baja', 'Yes, unsubscribe me', 'Oui, me désabonner'],
+        'unsub_list_ask' => ['¿Desea que %1$s deje de recibir los correos de «%2$s»? Seguirá recibiendo el resto de nuestras comunicaciones.', 'Do you want %1$s to stop receiving the «%2$s» emails? You will keep receiving our other communications.', 'Souhaitez-vous que %1$s ne reçoive plus les e-mails « %2$s » ? Vous continuerez à recevoir nos autres communications.'],
+        'unsub_list_yes' => ['Darme de baja de «%s»', 'Unsubscribe me from «%s»', 'Me désabonner de « %s »'],
+        'unsub_all_yes' => ['Darme de baja de todas las comunicaciones', 'Unsubscribe me from all communications', 'Me désabonner de toutes les communications'],
+        'unsub_list_done' => ['%1$s ya no recibirá los correos de «%2$s». Seguirá recibiendo otras comunicaciones de %3$s.', '%1$s will no longer receive the «%2$s» emails. You will keep receiving other communications from %3$s.', '%1$s ne recevra plus les e-mails « %2$s ». Vous continuerez à recevoir les autres communications de %3$s.'],
+        'unsub_list_already' => ['%1$s ya se había dado de baja de «%2$s».', '%1$s had already unsubscribed from «%2$s».', '%1$s s’était déjà désabonné(e) de « %2$s ».'],
+        'unsub_all_hint' => ['¿Prefiere no recibir nada de %s?', 'Would you rather receive nothing from %s?', 'Vous préférez ne plus rien recevoir de %s ?'],
+        'resub_list_mistake' => ['Me he dado de baja por error: volver a recibir «%s»', 'I unsubscribed by mistake: receive «%s» again', 'Je me suis désabonné(e) par erreur : recevoir à nouveau « %s »'],
+        'unsub_done_t' => ['Baja confirmada', 'Unsubscribed', 'Désabonnement confirmé'],
+        'unsub_done' => ['%s ya no recibirá más correos nuestros.', '%s will no longer receive our emails.', '%s ne recevra plus nos e-mails.'],
+        'unsub_already' => ['%s ya está dado de baja.', '%s is already unsubscribed.', '%s est déjà désabonné(e).'],
+        'resub' => ['Volver a suscribirme', 'Subscribe me again', 'Me réabonner'],
+        'resub_mistake' => ['Me he dado de baja por error: volver a suscribirme', 'I unsubscribed by mistake: subscribe me again', 'Je me suis désabonné(e) par erreur : me réabonner'],
+        'resub_t' => ['Suscripción reactivada', 'Subscription reactivated', 'Abonnement réactivé'],
+        'resub_done' => ['Volverá a recibir nuestras comunicaciones en %s.', 'You will receive our communications again at %s.', 'Vous recevrez à nouveau nos communications à l’adresse %s.'],
+        'resub_sent' => ['Le hemos enviado un correo a %s: pulse el enlace que contiene para confirmar que quiere volver a suscribirse.', 'We have sent an email to %s: please click the link in it to confirm that you want to subscribe again.', 'Nous avons envoyé un e-mail à %s : cliquez sur le lien qu’il contient pour confirmer que vous souhaitez vous réabonner.'],
+        'confirm_subject' => ['Confirme su suscripción', 'Please confirm your subscription', 'Confirmez votre abonnement'],
+        'confirm_text' => ['Hemos recibido una solicitud para suscribir esta dirección a las comunicaciones de %s. Para confirmarla, pulse el botón:', 'We received a request to subscribe this address to communications from %s. To confirm it, please click the button:', 'Nous avons reçu une demande d’abonnement de cette adresse aux communications de %s. Pour la confirmer, cliquez sur le bouton :'],
+        'confirm_button' => ['Confirmar suscripción', 'Confirm subscription', 'Confirmer l’abonnement'],
+        'confirm_ignore' => ['Si no lo ha solicitado usted, ignore este mensaje: no recibirá nada más. El enlace caduca en 7 días y solo se puede usar una vez.', 'If you did not request this, just ignore this message: you will not receive anything else. The link expires in 7 days and can only be used once.', 'Si vous n’êtes pas à l’origine de cette demande, ignorez ce message : vous ne recevrez rien d’autre. Le lien expire dans 7 jours et ne peut être utilisé qu’une seule fois.'],
+        'confirm_ask' => ['Pulse el botón para confirmar la suscripción de %s.', 'Click the button to confirm the subscription of %s.', 'Cliquez sur le bouton pour confirmer l’abonnement de %s.'],
+        'confirm_done' => ['¡Gracias! Su suscripción está confirmada.', 'Thank you! Your subscription is confirmed.', 'Merci ! Votre abonnement est confirmé.'],
+        'confirm_bad' => ['El enlace de confirmación no es válido, ya se ha usado o ha caducado. Puede volver a suscribirse desde el formulario.', 'The confirmation link is not valid, has already been used or has expired. You can subscribe again using the form.', 'Le lien de confirmation n’est pas valide, a déjà été utilisé ou a expiré. Vous pouvez vous réabonner depuis le formulaire.'],
     ];
-    return $t[$key][$lang === 'en' ? 1 : 0] ?? $key;
+    return $t[$key][['en' => 1, 'fr' => 2][$lang] ?? 0] ?? $t[$key][0] ?? $key;
 }
 
 /* ---------- Encuesta dentro del correo ---------- */
@@ -128,7 +137,7 @@ function survey_block(array $survey, array $contact, string $lang = 'es'): strin
     $q = one("SELECT * FROM questions WHERE survey_id = ? AND type IN ('nps','rating') ORDER BY position, id LIMIT 1", [$survey['id']]);
     if (!$q) {
         return '<table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" style="margin:10px auto;"><tr>'
-            . '<td bgcolor="' . $color . '" style="border-radius:3px;"><a href="' . e(survey_url($survey, $contact, $lang === 'en' ? ['lang' => 'en'] : []))
+            . '<td bgcolor="' . $color . '" style="border-radius:3px;"><a href="' . e(survey_url($survey, $contact, lang_param($lang)))
             . '" target="_blank" style="display:inline-block;padding:11px 26px;color:#ffffff;font-family:' . $font
             . ';font-size:14px;font-weight:bold;text-decoration:none;">' . tr('take_survey', $lang) . '</a></td></tr></table>';
     }
@@ -140,7 +149,7 @@ function survey_block(array $survey, array $contact, string $lang = 'es'): strin
         // Rojo, ámbar o verde según la nota: número y borde del color, fondo del mismo tono muy claro
         $tone = $q['type'] === 'nps' ? ($i <= 6 ? 'bad' : ($i <= 8 ? 'mid' : 'good')) : ($i <= 2 ? 'bad' : ($i === 3 ? 'mid' : 'good'));
         [$fg, $bg] = ['bad' => ['#d93036', '#fdecec'], 'mid' => ['#c47a00', '#fdf3e1'], 'good' => ['#23864c', '#e3f4ea']][$tone];
-        $url = survey_url($survey, $contact, ['q' . $q['id'] => $i] + ($lang === 'en' ? ['lang' => 'en'] : []));
+        $url = survey_url($survey, $contact, ['q' . $q['id'] => $i] + lang_param($lang));
         // El color va en la celda (bgcolor), no en el enlace: Outlook ignora display:block y el alto de línea en los enlaces
         $cells .= '<td width="' . $w . '%" align="center" valign="middle" style="width:' . $w . '%;padding:0 2px;">'
             . '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%"><tr>'
@@ -319,7 +328,7 @@ function render_email(array $email, array $contact, array $ctx = []): array
     $qid = $ctx['queue_id'] ?? null;
     $lang = lang_of($email['lang'] ?? 'es');
     // El enlace de baja lleva el mensaje (m): así la baja es solo del listado al que se envió ese correo
-    $unsub = base_url() . '/u.php?c=' . rawurlencode($contact['token']) . ($qid ? '&m=' . (int)$qid : '') . ($lang === 'en' ? '&lang=en' : '');
+    $unsub = base_url() . '/u.php?c=' . rawurlencode($contact['token']) . ($qid ? '&m=' . (int)$qid : '') . (lang_param($lang) ? '&lang=' . $lang : '');
     $view = $qid ? base_url() . '/v.php?q=' . $qid . '&h=' . sign('v' . $qid) : '#';
 
     $survey = $email['survey_id'] ? one('SELECT * FROM surveys WHERE id = ?', [$email['survey_id']]) : null;
@@ -373,7 +382,7 @@ function render_email(array $email, array $contact, array $ctx = []): array
     $h = fn($k) => e($contact[$k] ?? '');
     $vars = [
         '{{encuesta}}' => $block,
-        '{{encuesta_url}}' => $survey ? e(survey_url($survey, $contact, $lang === 'en' ? ['lang' => 'en'] : [])) : '#',
+        '{{encuesta_url}}' => $survey ? e(survey_url($survey, $contact, lang_param($lang))) : '#',
         '{{txt_ver}}' => tr('view_browser', $lang), '{{txt_problemas}}' => tr('view_problems', $lang),
         '{{asunto}}' => e($email['subject']),
         '{{preheader}}' => e($email['preheader']),
@@ -705,7 +714,7 @@ function survey_notify(array $survey, array $questions, array $values, string $e
         $name = trim(($contact['nombre'] ?? '') . ' ' . ($contact['apellidos'] ?? ''));
         if ($name !== '') $rows[] = ['Nombre', e($name)];
         if (($contact['empresa'] ?? '') !== '') $rows[] = ['Empresa', e($contact['empresa'])];
-        $rows[] = ['Idioma de la respuesta', $lang === 'en' ? 'Inglés' : 'Español'];
+        $rows[] = ['Idioma de la respuesta', ['en' => 'Inglés', 'fr' => 'Francés'][$lang] ?? 'Español'];
         if (!$verified) $rows[] = ['Verificación', '<b style="color:#a12626;">Sin verificar</b>: llegó por el formulario público y el correo lo escribió quien respondió; puede no ser suyo.'];
         $rows[] = ['Fecha', date('d/m/Y H:i')];
         foreach ($questions as $q) {
@@ -771,7 +780,7 @@ function send_confirmation(array $contact, string $lang, array $tags = [], array
     q('DELETE FROM confirmations WHERE created_at < ?', [time() - CONFIRM_TTL]);
     q('INSERT INTO confirmations (hash, contact_id, tags, data, created_at) VALUES (?,?,?,?,?)',
         [hash('sha256', $raw), $contact['id'], tags_pack($tags), json_encode($data, JSON_UNESCAPED_UNICODE), time()]);
-    $url = base_url() . '/subscribe.php?confirm=' . $raw . ($lang === 'en' ? '&lang=en' : '');
+    $url = base_url() . '/subscribe.php?confirm=' . $raw . (lang_param($lang) ? '&lang=' . $lang : '');
     $company = setting('company', 'Bezares');
     $color = brand_color();
     $f = 'font-family:Ubuntu, Helvetica, Arial, sans-serif;';

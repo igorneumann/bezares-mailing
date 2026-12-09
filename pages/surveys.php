@@ -209,7 +209,7 @@ if (($a === 'results' || $a === 'export') && $survey) {
       <thead><tr><th>Fecha</th><th>Correo</th><?php foreach ($questions as $qq): ?><th><?= e(mb_strimwidth($qq['label'], 0, 40, '…')) ?></th><?php endforeach ?><th></th></tr></thead>
       <tbody>
       <?php foreach ($responses as $r): ?>
-        <tr><td class="nowrap muted"><?= fecha($r['created_at']) ?></td><td><?= e($r['email']) ?><?= ($r['lang'] ?? '') === 'en' ? ' <span class="tag">EN</span>' : '' ?><?= empty($r['verified']) ? ' <span class="pill pending" title="Formulario público: el correo lo escribió quien respondió">Sin verificar</span>' : '' ?><?= $r['empresa'] ? '<br><span class="muted">' . e($r['empresa']) . '</span>' : '' ?></td>
+        <tr><td class="nowrap muted"><?= fecha($r['created_at']) ?></td><td><?= e($r['email']) ?><?= in_array($r['lang'] ?? '', ['en', 'fr'], true) ? ' <span class="tag">' . strtoupper($r['lang']) . '</span>' : '' ?><?= empty($r['verified']) ? ' <span class="pill pending" title="Formulario público: el correo lo escribió quien respondió">Sin verificar</span>' : '' ?><?= $r['empresa'] ? '<br><span class="muted">' . e($r['empresa']) . '</span>' : '' ?></td>
           <?php foreach ($questions as $qq): ?><td><?= nl2br(e($ans[$r['id']][$qq['id']] ?? '')) ?></td><?php endforeach ?>
           <td><form method="post" action="index.php?p=surveys&a=delresp&id=<?= $id ?>" onsubmit="return confirm('¿Eliminar esta respuesta?')"><?= csrf_field() ?><input type="hidden" name="rid" value="<?= $r['id'] ?>"><button class="btn small danger" title="Eliminar">×</button></form></td></tr>
       <?php endforeach ?>
@@ -299,7 +299,7 @@ if ($a === 'edit') {
     <?php return ob_get_clean(); };
     $mailOpts = all("SELECT id, name, lang FROM emails WHERE name NOT LIKE 'NPS-Q%' ORDER BY name");
     $opt = function ($sel) use ($mailOpts) { $o = '<option value="">No enviar</option>';
-        foreach ($mailOpts as $m) $o .= '<option value="' . (int)$m['id'] . '"' . ((int)$sel === (int)$m['id'] ? ' selected' : '') . '>' . e($m['name']) . ($m['lang'] === 'en' ? ' (EN)' : '') . '</option>';
+        foreach ($mailOpts as $m) $o .= '<option value="' . (int)$m['id'] . '"' . ((int)$sel === (int)$m['id'] ? ' selected' : '') . '>' . e($m['name']) . (in_array($m['lang'], ['en', 'fr'], true) ? ' (' . strtoupper($m['lang']) . ')' : '') . '</option>';
         return $o; };
     layout_start($s['id'] ? 'Editar encuesta' : 'Nueva encuesta', 'surveys'); ?>
     <form method="post" action="index.php?p=surveys&a=save" class="sf-editor" data-sf-editor data-preview="index.php?p=surveys&a=livepreview">

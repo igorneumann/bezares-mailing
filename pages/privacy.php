@@ -39,7 +39,7 @@ if ($a === 'add' && $isPost) {
     if (!isset(GDPR_KINDS[$kind])) { flash('Elija el tipo de solicitud.', 'err'); redirect('index.php?p=privacy&a=new'); }
     $nid = insert('INSERT INTO gdpr_requests (kind, name, email, message, status, channel, lang, ip, created_at, verified_at, due_at, note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
         [$kind, mb_substr(trim((string)($_POST['name'] ?? '')), 0, 150), $email, mb_substr(trim((string)($_POST['message'] ?? '')), 0, 3000), 'new', $channel,
-         lang_of($_POST['lang'] ?? 'es'), '', $at, $at, gdpr_due($at), mb_substr(trim((string)($_POST['note'] ?? '')), 0, 2000)]);
+         lang_es_en($_POST['lang'] ?? 'es'), '', $at, $at, gdpr_due($at), mb_substr(trim((string)($_POST['note'] ?? '')), 0, 2000)]);
     flash('Solicitud registrada. Plazo para responder: ' . date('d/m/Y', strtotime(gdpr_due($at))) . '.');
     redirect('index.php?p=privacy&a=view&id=' . $nid);
 }

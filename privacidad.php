@@ -12,7 +12,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/public.php';
 public_boot();
 
-$lang = lang_of($_GET['lang'] ?? $_POST['lang'] ?? 'es');
+$lang = lang_es_en($_GET['lang'] ?? $_POST['lang'] ?? 'es');
 $ip = client_ip();
 $T = [
     'title' => ['Protección de datos', 'Data protection'],
@@ -57,7 +57,7 @@ if ($raw !== '') {
         ? one("SELECT * FROM gdpr_requests WHERE token_hash = ? AND status = 'unverified' AND created_at >= ?", [hash('sha256', $raw), date('Y-m-d H:i:s', time() - GDPR_UNVERIFIED_DAYS * 86400)])
         : null;
     if (!$req) { throttle_hit('gdpr-try:' . $ip); public_message($t('title'), $t('bad_link'), 'err', $lang); }
-    $lang = lang_of($req['lang']);
+    $lang = lang_es_en($req['lang']);
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $now = now();
         $due = gdpr_due($now);
