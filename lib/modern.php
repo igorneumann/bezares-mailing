@@ -252,10 +252,10 @@ function youtube_block(string $url): string
     return mb_video(youtube_thumb($id), youtube_watch_url($id), youtube_title($id), video_can_draw());
 }
 
-/** Hueco de vídeo o imagen del tema «Comunicado con vídeo»: la cabecera del correo, que puede ser una URL de YouTube. */
+/** Hueco de vídeo o imagen del tema «Comunicado con imagen/vídeo» (campo media: URL de YouTube o imagen). */
 function modern_media(array $email): string
 {
-    $u = trim((string)$email['header_image']);
+    $u = trim((string)($email['media'] ?? ''));
     if ($u === '') return '';
     $id = youtube_id($u);
     if ($id === '') return mb_image($u, 528, 10);

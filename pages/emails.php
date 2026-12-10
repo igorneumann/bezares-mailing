@@ -34,6 +34,7 @@ if ($a === 'livepreview' && $isPost) {
     $pv['preheader'] = trim((string)($_POST['preheader'] ?? ''));
     $pv['theme'] = isset($themes[$_POST['theme'] ?? '']) ? $_POST['theme'] : array_key_first($themes);
     $pv['header_image'] = trim((string)($_POST['header_image'] ?? ''));
+    $pv['media'] = trim((string)($_POST['media'] ?? ''));
     $pv['body'] = (string)($_POST['body'] ?? '');
     $pv['survey_id'] = ((int)($_POST['survey_id'] ?? 0)) ?: null;
     $pv['lang'] = lang_of($_POST['lang'] ?? 'es');
@@ -108,7 +109,7 @@ if ($a === 'save' && $isPost) {
     else $id = insert('INSERT INTO emails (name, subject, preheader, theme, header_image, body, survey_id, updated_at, created_at) VALUES (?,?,?,?,?,?,?,?,?)', [...$d, now()]);
     $att = email_attachments(['attachments' => json_encode(array_map('strval', (array)($_POST['attachments'] ?? [])))]);
     $rt = trim((string)($_POST['reply_to'] ?? ''));
-    q('UPDATE emails SET attachments = ?, lang = ?, tag = ?, reply_to = ? WHERE id = ?', [$att ? json_encode($att) : null, lang_of($_POST['lang'] ?? 'es'), mb_strtolower(trim((string)($_POST['tag'] ?? ''))), valid_email($rt) ? $rt : '', $id]);
+    q('UPDATE emails SET attachments = ?, lang = ?, tag = ?, reply_to = ?, media = ? WHERE id = ?', [$att ? json_encode($att) : null, lang_of($_POST['lang'] ?? 'es'), mb_strtolower(trim((string)($_POST['tag'] ?? ''))), valid_email($rt) ? $rt : '', mb_substr(trim((string)($_POST['media'] ?? '')), 0, 500), $id]);
     flash($rt !== '' && !valid_email($rt) ? 'Correo guardado. La dirección de «Responder a» no es válida y se ha dejado vacía.' : 'Correo guardado.');
     redirect('index.php?p=emails&a=' . (($_POST['next'] ?? '') === 'send' ? 'send' : 'edit') . '&id=' . $id);
 }
@@ -123,6 +124,7 @@ if ($a === 'delete' && $isPost && $email) {
 if ($a === 'copy' && $isPost && $email) {
     $new = insert('INSERT INTO emails (name, subject, preheader, theme, header_image, body, survey_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
         [$email['name'] . ' (copia)', $email['subject'], $email['preheader'], $email['theme'], $email['header_image'], $email['body'], $email['survey_id'], now(), now()]);
+    q('UPDATE emails SET media = ? WHERE id = ?', [(string)($email['media'] ?? ''), $new]);
     q('UPDATE emails SET attachments = ?, lang = ?, tag = ?, reply_to = ? WHERE id = ?', [$email['attachments'] ?? null, lang_of($email['lang'] ?? 'es'), (string)($email['tag'] ?? ''), (string)($email['reply_to'] ?? ''), $new]);
     redirect('index.php?p=emails&a=edit&id=' . $new);
 }
@@ -143,6 +145,7 @@ if ($a === 'translate' && $isPost && $email) {
     $name = preg_replace('/\s*\((ES|EN|FR)\)$/', '', $email['name']) . ' (' . strtoupper($to) . ')';
     $new = insert('INSERT INTO emails (name, subject, preheader, theme, header_image, body, survey_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
         [$name, $t['subject'], $t['preheader'], $email['theme'], $email['header_image'], $t['body'], $email['survey_id'], now(), now()]);
+    q('UPDATE emails SET media = ? WHERE id = ?', [(string)($email['media'] ?? ''), $new]);
     q('UPDATE emails SET attachments = ?, lang = ?, tag = ?, reply_to = ? WHERE id = ?', [$email['attachments'] ?? null, $to, (string)($email['tag'] ?? ''), (string)($email['reply_to'] ?? ''), $new]);
     flash('Correo traducido con IA al ' . AI_LANGS[$to] . '. Revíselo antes de enviarlo.');
     redirect('index.php?p=emails&a=edit&id=' . $new);
@@ -469,7 +472,7 @@ if ($a === 'edit') {
           <textarea name="body" class="source" hidden><?= e($m['body']) ?></textarea>
           <input type="file" accept="image/*" data-accept-file=".pdf,.doc,.docx,.xls,.xlsx,image/*" hidden>
         </div>
-        <p class="muted">Haga clic en cualquier elemento del correo para cambiarlo en el panel de la derecha. En los temas «Newsletter» y «Moderno · Newsletter», el índice de titulares del principio se crea solo a partir de los títulos de las noticias (se ve en la vista previa). En los temas «Moderno», el logo, la fecha y las redes los pone el tema, y la imagen de cabecera es la de «Cabecera, encuesta y adjuntos»; en «Moderno · Comunicado con imagen/vídeo» ahí se pega la dirección del vídeo de YouTube (o se elige una imagen). El bloque «Vídeo» pone en cualquier sitio del correo la miniatura de un vídeo de YouTube con el botón de reproducir, enlazada al vídeo. El pie con los datos de la empresa y el <b>enlace para darse de baja</b> se añade siempre automáticamente. Si hay una encuesta enlazada y no coloca <code>{{encuesta}}</code>, las notas se añaden al final del texto.</p>
+        <p class="muted">Haga clic en cualquier elemento del correo para cambiarlo en el panel de la derecha. En los temas «Newsletter» y «Moderno · Newsletter», el índice de titulares del principio se crea solo a partir de los títulos de las noticias (se ve en la vista previa). En los temas «Moderno», el logo, la fecha y las redes los pone el tema, y la imagen de cabecera es la de «Cabecera, encuesta y adjuntos»; en «Moderno · Comunicado con imagen/vídeo», el vídeo de YouTube (o una imagen) va en «Vídeo o imagen del comunicado», y la imagen de cabecera, si se elige, sustituye al logo, la fecha y la etiqueta «Comunicado». El bloque «Vídeo» pone en cualquier sitio del correo la miniatura de un vídeo de YouTube con el botón de reproducir, enlazada al vídeo. El pie con los datos de la empresa y el <b>enlace para darse de baja</b> se añade siempre automáticamente. Si hay una encuesta enlazada y no coloca <code>{{encuesta}}</code>, las notas se añaden al final del texto.</p>
       </div>
       <div class="side">
         <details class="card ml-set" open>
@@ -488,9 +491,11 @@ if ($a === 'edit') {
           <?php $defRt = setting('reply_to') ?: setting('from_email'); ?>
           <label>Responder a (opcional)<input type="email" name="reply_to" value="<?= e((string)($m['reply_to'] ?? '')) ?>" placeholder="<?= e($defRt !== '' ? 'Por defecto: ' . $defRt : 'Por defecto: el de Ajustes') ?>"></label>
         </details>
-        <?php $extra = (string)$m['header_image'] !== '' || $m['theme'] === 'moderno-video' || (int)$m['survey_id'] || email_attachments($m); ?>
+        <?php $isVideo = $m['theme'] === 'moderno-video'; $extra = (string)$m['header_image'] !== '' || $isVideo || (int)$m['survey_id'] || email_attachments($m); ?>
         <details class="card ml-set"<?= $extra ? ' open' : '' ?>>
           <summary>Cabecera, encuesta y adjuntos</summary>
+          <label data-media-row<?= $isVideo ? '' : ' hidden' ?>>Vídeo o imagen del comunicado: pegue la dirección de un vídeo de YouTube (por ejemplo https://youtu.be/…) o elija una imagen
+            <span class="withbtn"><input name="media" id="media" value="<?= e((string)($m['media'] ?? '')) ?>" placeholder="https://www.youtube.com/watch?v=…"><button type="button" class="btn" data-pick="media">Elegir…</button></span></label>
           <label><span data-hdr-label>Imagen de cabecera (opcional; vacío = logo, o <code>encabezado-bezares.jpg</code> en el tema Comunicado)</span>
             <span class="withbtn"><input name="header_image" id="header_image" value="<?= e($m['header_image']) ?>" placeholder="Elija una imagen de la biblioteca"><button type="button" class="btn" data-pick="header_image">Elegir…</button></span></label>
           <label>Encuesta enlazada<select name="survey_id"><option value="">— Ninguna —</option><?php foreach ($surveys as $s): ?><option value="<?= $s['id'] ?>" <?= (int)$m['survey_id'] === (int)$s['id'] ? 'selected' : '' ?>><?= e($s['title']) ?></option><?php endforeach ?></select></label>

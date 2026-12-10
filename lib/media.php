@@ -277,7 +277,7 @@ function media_used_names(): array
 {
     $used = [];
     $hay = '';
-    foreach (all('SELECT header_image, body FROM emails') as $e) $hay .= "\n" . $e['header_image'] . "\n" . $e['body'];
+    foreach (all('SELECT header_image, media, body FROM emails') as $e) $hay .= "\n" . $e['header_image'] . "\n" . $e['media'] . "\n" . $e['body'];
     foreach (media_list() as $m) {
         $n = $m['name'];
         if (str_contains($hay, '/uploads/' . rawurlencode($n)) || str_contains($hay, '/uploads/' . $n)) $used[$n] = true;
@@ -342,9 +342,9 @@ function media_external_urls(): array
 {
     $own = base_url() . '/';
     $out = [];
-    foreach (all('SELECT id, name, header_image, body FROM emails') as $e) {
+    foreach (all('SELECT id, name, header_image, media, body FROM emails') as $e) {
         $urls = [];
-        if ($e['header_image'] !== '' && youtube_id($e['header_image']) === '') $urls[] = $e['header_image']; // una URL de YouTube no es una imagen
+        foreach ([$e['header_image'], $e['media']] as $h) if ($h !== '' && youtube_id($h) === '') $urls[] = $h; // una URL de YouTube no es una imagen
         if (preg_match_all('/<img\b[^>]*\bsrc\s*=\s*"([^"]+)"/i', (string)$e['body'], $m)) $urls = array_merge($urls, $m[1]);
         foreach (array_unique($urls) as $u) {
             $u = html_entity_decode($u, ENT_QUOTES, 'UTF-8');
@@ -377,11 +377,12 @@ function media_relocatable(string $u): string
 function media_replace_url(string $old, string $new): int
 {
     $n = 0;
-    foreach (all('SELECT id, header_image, body FROM emails') as $e) {
+    foreach (all('SELECT id, header_image, media, body FROM emails') as $e) {
         $body = str_replace([$old, e($old)], [$new, e($new)], (string)$e['body']);
         $head = $e['header_image'] === $old ? $new : $e['header_image'];
-        if ($body !== (string)$e['body'] || $head !== $e['header_image']) {
-            q('UPDATE emails SET body = ?, header_image = ? WHERE id = ?', [$body, $head, $e['id']]);
+        $media = $e['media'] === $old ? $new : $e['media'];
+        if ($body !== (string)$e['body'] || $head !== $e['header_image'] || $media !== $e['media']) {
+            q('UPDATE emails SET body = ?, header_image = ?, media = ? WHERE id = ?', [$body, $head, $media, $e['id']]);
             $n++;
         }
     }
@@ -407,7 +408,7 @@ function media_localize(array $urls): array
 function media_usage(string $name): array
 {
     $u = media_url($name);
-    $out = array_column(all('SELECT name FROM emails WHERE header_image = ? OR body LIKE ?', [$u, '%' . $u . '%']), 'name');
+    $out = array_column(all('SELECT name FROM emails WHERE header_image = ? OR media = ? OR body LIKE ?', [$u, $u, '%' . $u . '%']), 'name');
     try {
         foreach (all("SELECT name, attachments FROM emails WHERE attachments IS NOT NULL AND attachments <> ''") as $e)
             if (in_array($name, email_attachments($e), true)) $out[] = $e['name'] . ' (adjunto)';
@@ -419,7 +420,7 @@ function media_usage(string $name): array
 function migrate(): void
 {
     $v = (int)setting('schema', '1');
-    if ($v >= 18) return;
+    if ($v >= 19) return;
     $try = function (string $sql) { try { db()->exec($sql); } catch (Throwable $e) { /* ya existe */ } };
     if ($v < 2) $try('ALTER TABLE emails ADD COLUMN attachments TEXT');
     // v3: tabla de campañas NPS automáticas (CREATE TABLE IF NOT EXISTS del esquema completo)
@@ -510,6 +511,10 @@ function migrate(): void
     // v18: «Responder a» propio de cada correo (en «Ajustes del correo»); vacío = el de Ajustes
     $try("ALTER TABLE emails ADD COLUMN reply_to VARCHAR(190) NOT NULL DEFAULT ''");
     set_setting('schema', '18');
+    // v19: vídeo (URL de YouTube) o imagen del tema «Comunicado con imagen/vídeo», aparte de la imagen de cabecera
+    $try("ALTER TABLE emails ADD COLUMN media VARCHAR(500) NOT NULL DEFAULT ''");
+    if ($v < 19) $try("UPDATE emails SET media = header_image, header_image = '' WHERE theme = 'moderno-video' AND media = ''");
+    set_setting('schema', '19');
     if ($v < 4 && function_exists('nps_bilingual_setup')) { try { nps_bilingual_setup(); } catch (Throwable $e) {} }
     try { nps_notify_setup(); } catch (Throwable $e) {}
 }

@@ -1020,16 +1020,18 @@
     }));
   }
 
-  /* Editor de correos: con el tema «Comunicado con imagen/vídeo», el campo de la cabecera es el hueco del vídeo (URL de
-     YouTube) o de una imagen; al elegir ese tema se abre su sección y se pone el cursor en él */
-  const hdrLabel = document.querySelector('[data-hdr-label]'), themeSel = emailForm && emailForm.querySelector('select[name=theme]');
-  if (hdrLabel && themeSel) {
-    const hdrInput = document.getElementById('header_image'), hdrHtml = hdrLabel.innerHTML, hdrPh = hdrInput.placeholder;
+  /* Editor de correos: con el tema «Comunicado con imagen/vídeo» se ve el campo «Vídeo o imagen del comunicado» (URL de
+     YouTube o imagen), y la imagen de cabecera sustituye al logo, la fecha y la etiqueta. Al elegir ese tema se abre su
+     sección y se pone el cursor en el campo del vídeo */
+  const hdrLabel = document.querySelector('[data-hdr-label]'), mediaRow = document.querySelector('[data-media-row]');
+  const themeSel = emailForm && emailForm.querySelector('select[name=theme]');
+  if (hdrLabel && mediaRow && themeSel) {
+    const hdrHtml = hdrLabel.innerHTML, mediaInput = mediaRow.querySelector('input');
     const hdrSet = focus => {
       const v = themeSel.value === 'moderno-video';
-      hdrLabel.innerHTML = v ? 'Vídeo o imagen del comunicado: pegue la dirección de un vídeo de YouTube (por ejemplo https://youtu.be/…) o elija una imagen' : hdrHtml;
-      hdrInput.placeholder = v ? 'https://www.youtube.com/watch?v=…' : hdrPh;
-      if (v && focus) { const d = hdrInput.closest('details'); if (d) d.open = true; hdrInput.focus(); }
+      mediaRow.hidden = !v;
+      hdrLabel.innerHTML = v ? 'Imagen de cabecera (opcional; sustituye al logo, la fecha y la etiqueta «Comunicado»)' : hdrHtml;
+      if (v && focus) { const d = mediaRow.closest('details'); if (d) d.open = true; mediaInput.focus(); }
     };
     themeSel.addEventListener('change', () => hdrSet(true));
     hdrSet(false);
