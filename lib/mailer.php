@@ -352,6 +352,10 @@ function render_email(array $email, array $contact, array $ctx = []): array
     }
     // Tema «Newsletter»: si el correo no indica cabecera, usa bezares-newsletter-2026-2.png de la biblioteca
     if ($email['header_image'] === '' && $email['theme'] === 'newsletter' && ($def = newsletter_default_header()) !== '') $email['header_image'] = $def;
+    // Una URL de YouTube como cabecera en un tema sin hueco de vídeo: se usa su miniatura como imagen
+    if (($yt = youtube_id((string)$email['header_image'])) !== '' && !str_contains(theme_html($email['theme']), '{{m_media}}')) {
+        try { $email['header_image'] = youtube_thumb($yt); } catch (Throwable $e) { $email['header_image'] = 'https://img.youtube.com/vi/' . $yt . '/hqdefault.jpg'; }
+    }
     if ($email['header_image'] !== '') {
         $header = '<img src="' . e($email['header_image']) . '" alt="' . e($company) . '" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;">';
     } elseif ($logo !== '') {

@@ -344,7 +344,7 @@ function media_external_urls(): array
     $out = [];
     foreach (all('SELECT id, name, header_image, body FROM emails') as $e) {
         $urls = [];
-        if ($e['header_image'] !== '') $urls[] = $e['header_image'];
+        if ($e['header_image'] !== '' && youtube_id($e['header_image']) === '') $urls[] = $e['header_image']; // una URL de YouTube no es una imagen
         if (preg_match_all('/<img\b[^>]*\bsrc\s*=\s*"([^"]+)"/i', (string)$e['body'], $m)) $urls = array_merge($urls, $m[1]);
         foreach (array_unique($urls) as $u) {
             $u = html_entity_decode($u, ENT_QUOTES, 'UTF-8');

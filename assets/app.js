@@ -244,6 +244,44 @@
     };
     const linkOf = n => (n.parentElement && n.parentElement.tagName === 'A' ? n.parentElement : null);
     const panels = {
+      // Vídeo de YouTube: el servidor descarga la miniatura, le dibuja el botón de reproducir y devuelve el bloque
+      video: () => {
+        const box = sel, a = $('a', box), img = $('img', box), out = [];
+        const isPh = !img || /placehold\.co/.test(img.src);
+        if (img && !isPh) out.push(el('div', { className: 'pimg' }, [el('img', { src: img.src, className: 'pthumb', alt: '' })]));
+        const url = el('input', { value: a && !isPh ? a.getAttribute('href') || '' : '', placeholder: 'https://www.youtube.com/watch?v=…' });
+        const load = el('button', { type: 'button', className: 'btn primary', textContent: isPh ? 'Poner el vídeo' : 'Cambiar el vídeo' });
+        const msg = el('p', { className: 'muted' });
+        msg.hidden = true;
+        const run = async () => {
+          const v = url.value.trim();
+          if (!v) { url.focus(); return; }
+          load.disabled = true; msg.hidden = false; msg.textContent = 'Descargando la miniatura del vídeo…';
+          try {
+            const fd = new FormData();
+            fd.append('_csrf', window.CSRF); fd.append('url', v);
+            const d = await (await fetch('index.php?p=emails&a=video', { method: 'POST', body: fd })).json();
+            if (!d.ok) { msg.textContent = d.error || 'No se ha podido cargar el vídeo.'; return; }
+            commit();
+            const t = document.createElement('template');
+            t.innerHTML = d.html;
+            const node = t.content.firstElementChild;
+            box.replaceWith(node);
+            sync(); select(node, 'video');
+          } catch (e) {
+            msg.textContent = 'No se ha podido cargar el vídeo. Inténtelo de nuevo.';
+          } finally { load.disabled = false; }
+        };
+        load.addEventListener('click', run);
+        url.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+        out.push(field('Dirección del vídeo de YouTube', url, 'Se pone la miniatura del vídeo con el botón de reproducir; al hacer clic se abre el vídeo en YouTube.'), load, msg);
+        if (img && !isPh) {
+          const alt = el('input', { value: (img.getAttribute('alt') || '').replace(/^▶\s*/, ''), placeholder: 'Título del vídeo' });
+          alt.addEventListener('input', () => { img.setAttribute('alt', '▶ ' + (alt.value.trim() || 'Vídeo')); sync(); });
+          out.push(field('Texto alternativo', alt, 'Se muestra si la imagen no carga y lo leen los lectores de pantalla.'));
+        }
+        return ['Vídeo de YouTube', out];
+      },
       image: () => {
         const img = sel, out = [];
         const thumb = el('img', { src: img.src, className: 'pthumb', alt: '' });
@@ -410,6 +448,8 @@
     };
     const pick = t => {
       if (!t || t === canvas || !canvas.contains(t)) return select(null);
+      const vid = t.closest('.mvideo');
+      if (vid && canvas.contains(vid)) return select(vid, 'video');
       if (t.tagName === 'IMG') return select(t, 'image');
       const a = t.closest('a');
       if (a && canvas.contains(a)) return select(a, isButton(a) ? 'button' : 'link');
@@ -802,8 +842,12 @@
       event: () => '<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="margin:4px 0 26px;">' +
         [['&#128197;', 'Fecha', '13 al 19 de abril de 2026'], ['&#128205;', 'Lugar', 'Ciudad · Recinto'], ['&#128337;', 'Horario', 'De 9:30 a 18:30 h']].map(([i, t, d]) =>
           '<tr><td width="34" valign="top" style="padding:9px 0;font-size:18px;">' + i + '</td><td style="padding:9px 0;border-bottom:1px solid ' + LINE + ';font-family:' + MF + ';font-size:15px;line-height:1.5;color:' + TXT + ';"><strong style="color:' + INK + ';">' + t + '</strong><br>' + d + '</td></tr>').join('') + '</table>',
-      survey: () => '<p>{{encuesta}}</p>'
+      survey: () => '<p>{{encuesta}}</p>',
+      // Vídeo de YouTube: hasta que se pega la dirección en el panel, una imagen de muestra
+      video: () => '<div class="full mvideo" style="margin:0 0 18px;"><a href="https://www.youtube.com/" target="_blank" style="text-decoration:none;">' +
+        '<img src="https://placehold.co/1280x720/e9eef2/667782?text=Pegue+la+direcci%C3%B3n+del+v%C3%ADdeo+de+YouTube" width="528" alt="" style="display:block;width:100%;max-width:528px;height:auto;border:0;border-radius:10px;"></a></div>'
     };
+    const focusVideo = node => { if (node.classList && node.classList.contains('mvideo')) { const i = $('input', panel); if (i) i.focus(); } };
     $$('[data-add]', ed).forEach(b => b.addEventListener('click', () => {
       if (b.dataset.dragged) return; // se ha arrastrado hasta su sitio (abajo)
       commit();
@@ -814,7 +858,7 @@
       if (after) after.after(node); else canvas.append(node);
       sync();
       const first = b.dataset.add === 'button' ? $('a', node) : b.dataset.add === 'table' ? node.rows[0].cells[0] : (node.tagName === 'IMG' ? node : $('img', node) || node);
-      pick(first); node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      pick(first); node.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); focusVideo(node);
       if (b.dataset.add === 'image') openPicker(url => { node.src = url; sync(); select(node, 'image'); });
     }));
     // Arrastrar un bloque nuevo desde «Añadir» hasta su sitio en el correo (con el ratón; un clic sigue añadiéndolo debajo)
@@ -854,7 +898,7 @@
       if (a.at) canvas.insertBefore(node, a.at); else canvas.append(node);
       sync();
       const first = a.b.dataset.add === 'button' ? $('a', node) : a.b.dataset.add === 'table' ? node.rows[0].cells[0] : (node.tagName === 'IMG' ? node : $('img', node) || node);
-      pick(first);
+      pick(first); focusVideo(node);
       if (a.b.dataset.add === 'image') openPicker(url => { node.src = url; sync(); select(node, 'image'); });
     });
     /* «Escribir con IA»: un cuadro con la idea y Escribir / Mejorar / Más corto / Más formal (index.php?p=emails&a=ai).
@@ -974,6 +1018,21 @@
       pvBig.querySelectorAll('[data-pv-size]').forEach(x => x.classList.toggle('on', x === a));
       frame.classList.toggle('mob', a.dataset.pvSize === 'mob');
     }));
+  }
+
+  /* Editor de correos: con el tema «Comunicado con imagen/vídeo», el campo de la cabecera es el hueco del vídeo (URL de
+     YouTube) o de una imagen; al elegir ese tema se abre su sección y se pone el cursor en él */
+  const hdrLabel = document.querySelector('[data-hdr-label]'), themeSel = emailForm && emailForm.querySelector('select[name=theme]');
+  if (hdrLabel && themeSel) {
+    const hdrInput = document.getElementById('header_image'), hdrHtml = hdrLabel.innerHTML, hdrPh = hdrInput.placeholder;
+    const hdrSet = focus => {
+      const v = themeSel.value === 'moderno-video';
+      hdrLabel.innerHTML = v ? 'Vídeo o imagen del comunicado: pegue la dirección de un vídeo de YouTube (por ejemplo https://youtu.be/…) o elija una imagen' : hdrHtml;
+      hdrInput.placeholder = v ? 'https://www.youtube.com/watch?v=…' : hdrPh;
+      if (v && focus) { const d = hdrInput.closest('details'); if (d) d.open = true; hdrInput.focus(); }
+    };
+    themeSel.addEventListener('change', () => hdrSet(true));
+    hdrSet(false);
   }
 
   /* Pestaña Temas: diseñador con vista previa en directo (las opciones van en la dirección de la vista previa; no se guardan) */

@@ -87,6 +87,7 @@ function modern_vars(string $theme, array $email, string $body, string $lang): a
         '{{m_fecha}}' => modern_date($lang),
         '{{m_mes}}' => modern_date($lang, true),
         '{{m_indice}}' => str_contains($theme, '{{m_indice}}') ? modern_index($body, $lang) : '',
+        '{{m_media}}' => str_contains($theme, '{{m_media}}') ? modern_media($email) : '',
         '{{m_redes}}' => modern_social(),
         '{{m_web}}' => $web !== '' ? '<a href="' . e($web) . '" target="_blank" style="color:' . brand_color() . ';font-weight:700;font-size:13px;text-decoration:none;">'
             . e(preg_replace('#^https?://(www\.)?#', '', rtrim($web, '/'))) . '</a>' : '',
@@ -140,6 +141,135 @@ function mb_image(string $src, int $w = 528, int $radius = 10, string $href = ''
     $img = '<img src="' . e($src) . '" width="' . $w . '" alt="" style="display:block;width:100%;max-width:' . $w . 'px;height:auto;border:0;border-radius:' . $radius . 'px;">';
     return '<div class="full" style="margin:0 0 18px;">' . ($href !== '' ? '<a href="' . e($href) . '" target="_blank">' . $img . '</a>' : $img) . '</div>';
 }
+/* ---------- Vídeo de YouTube ----------
+   Los correos no pueden reproducir vídeo: se muestra la miniatura del vídeo con el botón de reproducir de YouTube
+   dibujado encima, enlazada al vídeo. La miniatura se descarga una vez a la biblioteca (uploads/video-ID.jpg). */
+
+/** Identificador (11 caracteres) de un vídeo de YouTube a partir de su dirección; '' si no lo es. */
+function youtube_id(string $url): string
+{
+    $url = trim(html_entity_decode($url, ENT_QUOTES, 'UTF-8'));
+    if (!preg_match('~^(?:https?://)?(?:www\.|m\.|music\.)?(?:youtube\.com|youtube-nocookie\.com|youtu\.be)/~i', $url)) return '';
+    if (preg_match('~youtu\.be/([A-Za-z0-9_-]{11})~i', $url, $m)
+        || preg_match('~[?&]v=([A-Za-z0-9_-]{11})~', $url, $m)
+        || preg_match('~/(?:embed|shorts|live|v)/([A-Za-z0-9_-]{11})~', $url, $m)) return $m[1];
+    return '';
+}
+
+function youtube_watch_url(string $id): string
+{
+    return 'https://www.youtube.com/watch?v=' . $id;
+}
+
+/** ¿Se puede dibujar el botón de reproducir sobre la miniatura? (hace falta la extensión GD de PHP) */
+function video_can_draw(): bool
+{
+    return function_exists('imagecreatefromstring') && function_exists('imagejpeg');
+}
+
+/** Descarga la miniatura del vídeo a la biblioteca (con el botón de reproducir) y devuelve su dirección. */
+function youtube_thumb(string $id): string
+{
+    // El sufijo distingue identificadores que solo cambian en mayúsculas (en Windows serían el mismo archivo)
+    $name = 'video-' . $id . '-' . substr(md5($id), 0, 4) . '.jpg';
+    if (is_file(media_dir() . '/' . $name)) return media_url($name);
+    $data = '';
+    foreach (['maxresdefault', 'hqdefault'] as $q) {
+        try { $data = http_download('https://img.youtube.com/vi/' . $id . '/' . $q . '.jpg', 15); } catch (Throwable $e) { $data = ''; }
+        // maxresdefault no existe en todos los vídeos (404, o una imagen gris de 120×90)
+        if ($data !== '' && ($s = @getimagesizefromstring($data)) && $s[0] >= 400) break;
+        $data = '';
+    }
+    if ($data === '') throw new RuntimeException('No se ha podido descargar la miniatura del vídeo. Compruebe que la dirección es de un vídeo público de YouTube.');
+    if (video_can_draw()) $data = video_poster($data);
+    if (!@file_put_contents(media_dir() . '/' . $name, $data)) throw new RuntimeException('No se pudo guardar la miniatura (permisos de la carpeta uploads).');
+    return media_url($name);
+}
+
+/** Recorta la miniatura a 16:9 (la de calidad media trae bandas negras) y le dibuja el botón rojo de reproducir. */
+function video_poster(string $data): string
+{
+    $src = @imagecreatefromstring($data);
+    if (!$src) return $data;
+    $w = imagesx($src); $h = imagesy($src);
+    $ch = min($h, (int)round($w * 9 / 16));
+    $W = min($w, 1280); $H = (int)round($W * $ch / $w);
+    $img = imagecreatetruecolor($W, $H);
+    imagecopyresampled($img, $src, 0, 0, 0, (int)(($h - $ch) / 2), $W, $H, $w, $ch);
+    imagedestroy($src);
+    // El botón (68×48 en YouTube) se dibuja a 4 veces su tamaño y se reduce, para que los bordes salgan suaves
+    $bw = max(60, (int)round($W * 0.13)); $bh = (int)round($bw * 48 / 68);
+    $k = 4; $BW = $bw * $k; $BH = $bh * $k; $r = (int)round($BH * 0.3);
+    $b = imagecreatetruecolor($BW, $BH);
+    imagealphablending($b, false);
+    imagefilledrectangle($b, 0, 0, $BW - 1, $BH - 1, imagecolorallocatealpha($b, 0, 0, 0, 127));
+    imagealphablending($b, true);
+    imagesavealpha($b, true);
+    $red = imagecolorallocate($b, 255, 0, 0);
+    imagefilledrectangle($b, $r, 0, $BW - 1 - $r, $BH - 1, $red);
+    imagefilledrectangle($b, 0, $r, $BW - 1, $BH - 1 - $r, $red);
+    foreach ([[$r, $r], [$BW - 1 - $r, $r], [$r, $BH - 1 - $r], [$BW - 1 - $r, $BH - 1 - $r]] as [$cx, $cy]) imagefilledellipse($b, $cx, $cy, $r * 2, $r * 2, $red);
+    $white = imagecolorallocate($b, 255, 255, 255);
+    imagefilledpolygon($b, [(int)($BW * 27 / 68), (int)($BH * 14 / 48), (int)($BW * 27 / 68), (int)($BH * 34 / 48), (int)($BW * 45 / 68), (int)($BH * 24 / 48)], $white);
+    imagecopyresampled($img, $b, (int)(($W - $bw) / 2), (int)(($H - $bh) / 2), 0, 0, $bw, $bh, $BW, $BH);
+    imagedestroy($b);
+    ob_start();
+    imagejpeg($img, null, 86);
+    imagedestroy($img);
+    return (string)ob_get_clean();
+}
+
+/** Título del vídeo (para el texto alternativo de la imagen); '' si no se puede saber. */
+function youtube_title(string $id): string
+{
+    try {
+        $j = json_decode(http_download('https://www.youtube.com/oembed?format=json&url=' . rawurlencode(youtube_watch_url($id)), 10), true);
+        return is_array($j) ? mb_substr(trim((string)($j['title'] ?? '')), 0, 150) : '';
+    } catch (Throwable $e) {
+        return '';
+    }
+}
+
+/**
+ * Bloque de vídeo: la miniatura enlazada al vídeo (class="mvideo", así el editor la reconoce). Si el servidor no
+ * puede dibujar el botón de reproducir, debajo sale «▶ Ver el vídeo».
+ */
+function mb_video(string $img, string $href, string $alt = '', bool $play = true, int $w = 528): string
+{
+    $out = '<div class="full mvideo" style="margin:0 0 18px;"><a href="' . e($href) . '" target="_blank" style="text-decoration:none;">'
+        . '<img src="' . e($img) . '" width="' . $w . '" alt="' . e('▶ ' . ($alt !== '' ? $alt : 'Vídeo')) . '" style="display:block;width:100%;max-width:' . $w . 'px;height:auto;border:0;border-radius:10px;"></a>';
+    if (!$play) {
+        $out .= '<p style="margin:8px 0 0;font-family:' . MF . ';font-size:14px;"><a href="' . e($href) . '" target="_blank" style="font-weight:700;color:' . brand_color() . ';text-decoration:none;">&#9654; Ver el vídeo</a></p>';
+    }
+    return $out . '</div>';
+}
+
+/** Bloque de vídeo listo a partir de la dirección de YouTube (lo pide el editor). */
+function youtube_block(string $url): string
+{
+    $id = youtube_id($url);
+    if ($id === '') throw new RuntimeException('No parece la dirección de un vídeo de YouTube (por ejemplo https://www.youtube.com/watch?v=… o https://youtu.be/…).');
+    return mb_video(youtube_thumb($id), youtube_watch_url($id), youtube_title($id), video_can_draw());
+}
+
+/** Hueco de vídeo o imagen del tema «Comunicado con vídeo»: la cabecera del correo, que puede ser una URL de YouTube. */
+function modern_media(array $email): string
+{
+    $u = trim((string)$email['header_image']);
+    if ($u === '') return '';
+    $id = youtube_id($u);
+    if ($id === '') return mb_image($u, 528, 10);
+    static $thumbs = [];
+    if (!isset($thumbs[$id])) {
+        try {
+            $thumbs[$id] = [youtube_thumb($id), video_can_draw()];
+        } catch (Throwable $e) {
+            $thumbs[$id] = ['https://img.youtube.com/vi/' . $id . '/hqdefault.jpg', false]; // sin botón: sale «▶ Ver el vídeo»
+        }
+    }
+    return mb_video($thumbs[$id][0], youtube_watch_url($id), (string)$email['subject'], $thumbs[$id][1]);
+}
+
 /** Noticia grande: imagen, antetítulo, titular con enlace, texto y «Leer más». */
 function mb_article(string $img, string $tag, string $title, string $text, string $href, string $more = 'Leer más'): string
 {

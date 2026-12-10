@@ -73,6 +73,20 @@ if ($a === 'ai' && $isPost) {
     return;
 }
 
+/* ---------- Bloque de vídeo: descarga la miniatura de YouTube y devuelve el bloque (llamado desde el editor) ---------- */
+if ($a === 'video' && $isPost) {
+    header('Content-Type: application/json');
+    $key = 'video:' . (int)$_SESSION['uid'];
+    try {
+        if (!throttle_ok($key, 60, 3600)) throw new RuntimeException('Demasiados vídeos en la última hora. Espere un poco.');
+        throttle_hit($key);
+        echo json_encode(['ok' => true, 'html' => youtube_block((string)($_POST['url'] ?? ''))], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) {
+        echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    }
+    return;
+}
+
 /* ---------- Procesar un lote de la cola (llamado por JavaScript) ---------- */
 if ($a === 'process' && $isPost) {
     header('Content-Type: application/json');
@@ -425,6 +439,7 @@ if ($a === 'edit') {
             <button type="button" data-add="text" title="Añadir un párrafo de texto (o arrástrelo a su sitio)"><?= $ico('M4 6h16M4 12h10M4 18h14') ?>Texto</button>
             <button type="button" data-add="title" title="Añadir un título"><?= $ico('M7 12h10M7 5v14M17 5v14M15 19h4M15 5h4M5 19h4M5 5h4') ?>Título</button>
             <button type="button" data-add="image" title="Añadir una imagen"><?= $ico('M15 8h.01M3 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 16l5-5c.93-.9 2.07-.9 3 0l5 5M14 14l1-1c.93-.9 2.07-.9 3 0l3 3') ?>Imagen</button>
+            <button type="button" data-add="video" title="Añadir un vídeo de YouTube: su miniatura con el botón de reproducir, enlazada al vídeo"><?= $ico('M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM10 9l5 3-5 3z') ?>Vídeo</button>
             <button type="button" data-add="button" title="Añadir un botón con enlace"><?= $ico('M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM8 12h8') ?>Botón</button>
             <details class="tb-more">
               <summary title="Más bloques y campos del contacto">Más<?= $ico('M6 9l6 6 6-6') ?></summary>
@@ -454,7 +469,7 @@ if ($a === 'edit') {
           <textarea name="body" class="source" hidden><?= e($m['body']) ?></textarea>
           <input type="file" accept="image/*" data-accept-file=".pdf,.doc,.docx,.xls,.xlsx,image/*" hidden>
         </div>
-        <p class="muted">Haga clic en cualquier elemento del correo para cambiarlo en el panel de la derecha. En los temas «Newsletter» y «Moderno · Newsletter», el índice de titulares del principio se crea solo a partir de los títulos de las noticias (se ve en la vista previa). En los temas «Moderno», el logo, la fecha y las redes los pone el tema, y la imagen de cabecera es la de «Cabecera, encuesta y adjuntos». El pie con los datos de la empresa y el <b>enlace para darse de baja</b> se añade siempre automáticamente. Si hay una encuesta enlazada y no coloca <code>{{encuesta}}</code>, las notas se añaden al final del texto.</p>
+        <p class="muted">Haga clic en cualquier elemento del correo para cambiarlo en el panel de la derecha. En los temas «Newsletter» y «Moderno · Newsletter», el índice de titulares del principio se crea solo a partir de los títulos de las noticias (se ve en la vista previa). En los temas «Moderno», el logo, la fecha y las redes los pone el tema, y la imagen de cabecera es la de «Cabecera, encuesta y adjuntos»; en «Moderno · Comunicado con imagen/vídeo» ahí se pega la dirección del vídeo de YouTube (o se elige una imagen). El bloque «Vídeo» pone en cualquier sitio del correo la miniatura de un vídeo de YouTube con el botón de reproducir, enlazada al vídeo. El pie con los datos de la empresa y el <b>enlace para darse de baja</b> se añade siempre automáticamente. Si hay una encuesta enlazada y no coloca <code>{{encuesta}}</code>, las notas se añaden al final del texto.</p>
       </div>
       <div class="side">
         <details class="card ml-set" open>
@@ -473,10 +488,10 @@ if ($a === 'edit') {
           <?php $defRt = setting('reply_to') ?: setting('from_email'); ?>
           <label>Responder a (opcional)<input type="email" name="reply_to" value="<?= e((string)($m['reply_to'] ?? '')) ?>" placeholder="<?= e($defRt !== '' ? 'Por defecto: ' . $defRt : 'Por defecto: el de Ajustes') ?>"></label>
         </details>
-        <?php $extra = (string)$m['header_image'] !== '' || (int)$m['survey_id'] || email_attachments($m); ?>
+        <?php $extra = (string)$m['header_image'] !== '' || $m['theme'] === 'moderno-video' || (int)$m['survey_id'] || email_attachments($m); ?>
         <details class="card ml-set"<?= $extra ? ' open' : '' ?>>
           <summary>Cabecera, encuesta y adjuntos</summary>
-          <label>Imagen de cabecera (opcional; vacío = logo, o <code>encabezado-bezares.jpg</code> en el tema Comunicado)
+          <label><span data-hdr-label>Imagen de cabecera (opcional; vacío = logo, o <code>encabezado-bezares.jpg</code> en el tema Comunicado)</span>
             <span class="withbtn"><input name="header_image" id="header_image" value="<?= e($m['header_image']) ?>" placeholder="Elija una imagen de la biblioteca"><button type="button" class="btn" data-pick="header_image">Elegir…</button></span></label>
           <label>Encuesta enlazada<select name="survey_id"><option value="">— Ninguna —</option><?php foreach ($surveys as $s): ?><option value="<?= $s['id'] ?>" <?= (int)$m['survey_id'] === (int)$s['id'] ? 'selected' : '' ?>><?= e($s['title']) ?></option><?php endforeach ?></select></label>
           <div class="attach" id="attach">
