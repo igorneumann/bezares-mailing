@@ -4,7 +4,9 @@ $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 /* Lista en JSON para el selector del editor */
 if ($a === 'json') {
     header('Content-Type: application/json');
-    echo json_encode(media_list(in_array($_GET['kind'] ?? '', ['image', 'file'], true) ? $_GET['kind'] : ''));
+    $kind = (string)($_GET['kind'] ?? '');
+    // kind=header: solo las imágenes marcadas como cabecera (selector de la «Imagen de cabecera» del correo)
+    echo json_encode($kind === 'header' ? header_images() : media_list(in_array($kind, ['image', 'file'], true) ? $kind : ''));
     return;
 }
 
@@ -139,7 +141,7 @@ layout_start('Biblioteca', 'media'); ?>
 
 <div class="mediabar">
   <div class="seg"><a class="<?= $onlyHeaders ? '' : 'on' ?>" href="index.php?p=media">Todos <i><?= count($all) ?></i></a><a class="<?= $onlyHeaders ? 'on' : '' ?>" href="index.php?p=media&f=headers">Cabeceras <i><?= $nHeaders ?></i></a></div>
-  <span class="muted">Las imágenes marcadas como <b>cabecera</b> son las que se ofrecen en el generador de newsletter.</span>
+  <span class="muted">Las imágenes marcadas como <b>cabecera</b> son las que se ofrecen en el generador de newsletter y al elegir la imagen de cabecera de un correo.</span>
   <form method="post" action="index.php?p=media&a=dedupe" class="inline dedupe" onsubmit="return confirm(<?= e(json_encode($nDrop ? "Se eliminarán $nDrop archivo(s) repetidos que no se usan en ningún correo. En cada grupo se conserva una copia. ¿Continuar?" : '')) ?>)">
     <?= csrf_field() ?><button class="btn small" <?= $nDrop ? '' : 'disabled' ?> title="<?= $nDrop ? e(implode("\n", array_map(fn($g) => implode(', ', $g['drop']) . ' = ' . $g['keep'][0], $dups))) : 'No hay archivos repetidos sin usar' ?>">Eliminar duplicados sin usar<?= $nDrop ? " ($nDrop)" : '' ?></button></form>
 </div>

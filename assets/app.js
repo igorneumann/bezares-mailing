@@ -183,8 +183,10 @@
       : '<i class="docicon ' + esc(m.ext) + '">' + esc(m.ext.toUpperCase()) + '</i><span>' + esc(m.name) + '</span>';
     const loadGrid = async () => {
       grid.innerHTML = '<p class="muted">Cargando…</p>';
-      const list = await (await fetch('index.php?p=media&a=json' + (pickKind === 'image' ? '&kind=image' : ''))).json();
-      grid.innerHTML = list.length ? '' : '<p class="empty">La biblioteca está vacía. Suba el primer archivo.</p>';
+      const list = await (await fetch('index.php?p=media&a=json' + (pickKind === 'file' ? '' : '&kind=' + pickKind))).json();
+      grid.innerHTML = list.length ? '' : pickKind === 'header'
+        ? '<p class="empty">No hay imágenes marcadas como cabecera. Suba una aquí (quedará marcada) o, en la Biblioteca, pulse «Usar como cabecera» en las que quiera ofrecer.</p>'
+        : '<p class="empty">La biblioteca está vacía. Suba el primer archivo.</p>';
       list.forEach(m => {
         const b = el('button', { type: 'button', className: 'pick', title: m.name });
         b.innerHTML = tile(m);
@@ -194,11 +196,12 @@
     };
     const openPicker = (cb, kind) => {
       onPick = cb; pickKind = kind || 'image';
-      $('[data-pick-title]', picker).textContent = pickKind === 'file' ? 'Elija el archivo que quiere adjuntar' : 'Biblioteca de imágenes';
+      $('[data-pick-title]', picker).textContent = pickKind === 'file' ? 'Elija el archivo que quiere adjuntar' : pickKind === 'header' ? 'Imágenes de cabecera' : 'Biblioteca de imágenes';
       file.accept = pickKind === 'file' ? file.dataset.acceptFile : 'image/*';
       picker.showModal(); loadGrid();
     };
-    $$('[data-pick]').forEach(b => b.addEventListener('click', () => openPicker(url => { $('#' + b.dataset.pick).value = url; })));
+    // La «Imagen de cabecera» solo ofrece las imágenes marcadas como cabecera en la Biblioteca
+    $$('[data-pick]').forEach(b => b.addEventListener('click', () => openPicker(url => { $('#' + b.dataset.pick).value = url; }, b.dataset.pick === 'header_image' ? 'header' : 'image')));
     $('[data-pick-upload]', picker).addEventListener('click', () => file.click());
     file.addEventListener('change', async () => {
       if (!file.files[0]) return;

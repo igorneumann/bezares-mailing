@@ -50,6 +50,7 @@ if ($a === 'upload' && $isPost) {
     header('Content-Type: application/json');
     try {
         $name = media_store_upload($_FILES['image'] ?? [], ($_POST['kind'] ?? '') === 'file');
+        if (($_POST['kind'] ?? '') === 'header') header_set($name, true); // subida desde el selector de cabecera: queda marcada como cabecera
         echo json_encode(['url' => media_url($name), 'name' => $name]);
     } catch (Throwable $e) {
         http_response_code(400);
